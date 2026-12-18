@@ -1,0 +1,96 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { z } from "zod";
+import { gizliOku, gizliYaz } from "@/lib/bildirim-kanallari/ayar";
+import { smtpAdresi, smtpOku } from "@/lib/bildirim-kanallari/kurallar";
+import { telegramCagir } from "@/lib/bildirim-kanallari/telegram";
+import { db } from "@/lib/db";
+import type { FormDurumu } from "@/lib/form";
+import { kaydet } from "@/lib/kayit";
+import { rolGerekli } from "@/lib/oturum";
+import { postaGonder } from "@/lib/posta";
+
+const bitti = async (kim: string, islem: string, tamam: string): Promise<FormDurumu> => {
+  await kaydet(kim, islem);
+  revalidatePath("/yonetim/kanallar");
+  return { tamam };
+};
+
+const smtpSemasi = z.object({
+  sunucu: z.string().trim().toLowerCase().regex(/^[a-z0-9.-]{1,253}$/, "Sunucu adını yaz; örneğin smtp.ornek.edu.tr."),
+  port: z.coerce.number("Port bir sayı olmalı.").int().min(1, "Port bir sayı olmalı.").max(65535, "Port en çok 65535 olabilir."),
+  kullanici: z.string().trim().max(200), sifre: z.string().max(300),
+  gonderenAd: z.string().trim().min(2, "Gönderen adını yaz.").max(80).regex(/^[^<>"\r\n]+$/, "Gönderen adında < > \" kullanma."),
+  gonderenAdres: z.string().trim().pipe(z.email("Geçerli bir gönderen adresi yaz.")),
+});
+
+export async function smtpKaydet(_: FormDurumu, veri: FormData): Promise<FormDurumu> {
+  const y = await rolGerekli("YONETICI");
+  const s = smtpSemasi.safeParse(Object.fromEntries(veri));
+  if (!s.success) return { hata: s.error.issues[0].message };
+  const { gonderenAd, gonderenAdres, ...g } = s.data;
+  if (g.kullanici && !g.sifre) {
+    // Kayıtlı şifre yalnızca aynı sunucu ve kullanıcı için yeniden kullanılır; başka sunucuya gönderilemez.
+    const eski = smtpOku(await gizliOku("SMTP_ADRESI"));
+    if (!eski?.sifre || eski.sunucu !== g.sunucu || eski.kullanici !== g.kullanici) return { hata: "Bu hesap için şifreyi yaz." };
+    g.sifre = eski.sifre;
+  }
+  await gizliYaz("SMTP_ADRESI", smtpAdresi(g));
+  await gizliYaz("POSTA_GONDEREN", `${gonderenAd} <${gonderenAdres}>`);
+  return bitti(y.id, "Posta sunucusu değiştirildi", "Kaydedildi. Deneme postası göndererek kontrol et.");
+}
+
+export async function smtpSifirla(_: FormDurumu): Promise<FormDurumu> {
+  const y = await rolGerekli("YONETICI");
+  await gizliYaz("SMTP_ADRESI", null);
+  await gizliYaz("POSTA_GONDEREN", null);
+  return bitti(y.id, "Posta sunucusu başlangıç ayarına döndü", "Başlangıç ayarına döndü.");
+}
+
+export async function denemePostasi(_: FormDurumu, veri: FormData): Promise<FormDurumu> {
+  const y = await rolGerekli("YONETICI");
+  const s = z.string().trim().pipe(z.email("Geçerli bir e-posta yaz.")).safeParse(veri.get("kime"));
+  if (!s.success) return { hata: s.error.issues[0].message };
+  try {
+    await postaGonder({ kime: s.data, konu: "Deneme postası", metin: "Bu iletiyi görüyorsan Staj Yönetim Sistemi'nin posta ayarı çalışıyor." });
+  } catch (e) {
+    return { hata: `Gönderilemedi: ${e instanceof Error ? e.message.slice(0, 200) : "bilinmeyen hata"}` };
+  }
+  await kaydet(y.id, "Deneme postası gönderildi");
+  return { tamam: `${s.data} adresine gönderildi.` };
+}
+
+export async function telegramKaydet(_: FormDurumu, veri: FormData): Promise<FormDurumu> {
+  const y = await rolGerekli("YONETICI");
+  const s = z.string().trim().regex(/^\d{5,15}:[\w-]{30,60}$/, "Jeton BotFather'ın verdiği biçimde olmalı: rakamlar, iki nokta, harfler.").safeParse(veri.get("jeton"));
+  if (!s.success) return { hata: s.error.issues[0].message };
+  let bot: string;
+  try {
+    bot = z.object({ username: z.string().regex(/^\w{3,40}$/) }).parse(await telegramCagir(s.data, "getMe")).username;
+  } catch (e) {
+    return { hata: e instanceof z.ZodError ? "Telegram beklenmeyen yanıt verdi." : `Bot doğrulanamadı: ${e instanceof Error ? e.message : ""}` };
+  }
+  const eskiBot = await gizliOku("TELEGRAM_BOTU");
+  await gizliYaz("TELEGRAM_JETONU", s.data);
+  await gizliYaz("TELEGRAM_BOTU", bot);
+  // Yeni bot, kişi ona yazmadan mesaj gönderemez; eski bağlantılar geçersizdir.
+  if (eskiBot && eskiBot !== bot) await db.kullanici.updateMany({ data: { telegramSohbetId: null } });
+  return bitti(y.id, "Telegram botu değiştirildi", `@${bot} bağlandı.`);
+}
+
+export async function telegramSil(_: FormDurumu): Promise<FormDurumu> {
+  const y = await rolGerekli("YONETICI");
+  await gizliYaz("TELEGRAM_JETONU", null);
+  await gizliYaz("TELEGRAM_BOTU", null);
+  await db.kullanici.updateMany({ data: { telegramSohbetId: null, telegramKodOzet: null, telegramKodBitis: null } });
+  return bitti(y.id, "Telegram botu kaldırıldı", "Bot kaldırıldı.");
+}
+
+export async function siteKaydet(_: FormDurumu, veri: FormData): Promise<FormDurumu> {
+  const y = await rolGerekli("YONETICI");
+  const ham = String(veri.get("adres") ?? "").trim();
+  if (!URL.canParse(ham) || !/^https?:$/.test(new URL(ham).protocol)) return { hata: "Adresi https:// ile başlayarak yaz." };
+  await gizliYaz("SITE_ADRESI", new URL(ham).origin);
+  return bitti(y.id, "Site adresi değiştirildi", "Kaydedildi.");
+}

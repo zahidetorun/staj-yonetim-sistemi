@@ -1,0 +1,605 @@
+// SYS veritabanı şeması
+// Kişisel veri kuralı: adı "Sifreli" ile biten alanlar AES-256-GCM ile şifrelenmiş metin tutar.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ───────── Kullanıcılar ─────────
+
+enum Rol {
+  OGRENCI
+  KOMISYON
+  DANISMAN
+  BURO
+  YONETICI
+}
+
+model Kullanici {
+  id                String   @id @default(uuid()) @db.Uuid
+  eposta            String   @unique
+  sifreHash         String
+  ad                String
+  soyad             String
+  telefon           String?
+  rol               Rol
+  aktif             Boolean  @default(true)
+  /// İlk girişte yeni şifre belirlemesi gerekir
+  sifreDegistirmeli Boolean  @default(true)
+  /// Artırılınca kullanıcının açık tüm oturumları geçersiz olur
+  oturumSurumu      Int      @default(0)
+  epostaBildirimi   Boolean  @default(true)
+  /// Bağlıysa bildirimler Telegram'a da gider; bir sohbet tek hesaba bağlanır
+  telegramSohbetId  String?  @unique
+  /// Bağlama kodunun özeti; tek kullanımlık, 10 dakika geçerli
+  telegramKodOzet   String?  @unique
+  telegramKodBitis  DateTime?
+  olusturuldu       DateTime @default(now())
+  guncellendi       DateTime @updatedAt
+
+  ogrenci            Ogrenci?
+  danismanOgrenciler Ogrenci[]           @relation("DanismanOgrencileri")
+  yukledigiBelgeler  Belge[]
+  durumGecmisi       DurumGecmisi[]
+  bildirimler        Bildirim[]
+  pushAbonelikleri   PushAbonelik[]
+  erisimKayitlari    ErisimKaydi[]
+  topluGonderimler   TopluGonderim[]
+  sicilFisleri       SicilFisi[]
+  sorulanSorular     ChatSorusu[]        @relation("Soran")
+  yanitlananSorular  ChatSorusu[]        @relation("Yanitlayan")
+
+  @@index([rol, aktif])
+  @@map("kullanici")
+}
+
+model Ogrenci {
+  kullaniciId String    @id @db.Uuid
+  kullanici   Kullanici @relation(fields: [kullaniciId], references: [id], onDelete: Cascade)
+  ogrenciNo   String    @unique
+  tcSifreli   String
+  /// TC'nin anahtarlı özeti: şifreyi çözmeden eşleştirme ve tekillik için
+  tcOzet      String    @unique
+  dogumTarihi DateTime? @db.Date
+  danismanId  String?   @db.Uuid
+  danisman    Kullanici? @relation("DanismanOgrencileri", fields: [danismanId], references: [id])
+
+  basvurular StajBasvurusu[]
+
+  @@index([danismanId])
+  @@map("ogrenci")
+}
+
+model GirisDenemesi {
+  id        BigInt   @id @default(autoincrement())
+  eposta    String
+  ip        String
+  basarili  Boolean
+  zaman     DateTime @default(now())
+
+  @@index([eposta, zaman])
+  @@index([ip, zaman])
+  @@map("giris_denemesi")
+}
+
+/// KVKK: kişisel veriye erişim ve yönetim işlemlerinin kaydı. Uygulama bu tabloya yalnızca ekleme yapar.
+model ErisimKaydi {
+  id          BigInt     @id @default(autoincrement())
+  kullaniciId String?    @db.Uuid
+  kullanici   Kullanici? @relation(fields: [kullaniciId], references: [id], onDelete: SetNull)
+  islem       String
+  hedef       String?
+  ayrinti     String?
+  ip          String?
+  zaman       DateTime   @default(now())
+
+  @@index([zaman])
+  @@index([kullaniciId, zaman])
+  @@map("erisim_kaydi")
+}
+
+// ───────── Staj başvurusu ─────────
+
+enum StajDonemi {
+  YAZ
+  DONEM_ICI
+}
+
+enum StajTuru {
+  STAJ_I
+  STAJ_II
+}
+
+enum BasvuruDurumu {
+  TASLAK
+  DENETIMDE
+  DUZELTME_GEREKLI
+  KOMISYONDA
+  ONAYLANDI
+  BUROYA_ILETILDI
+  SGK_TAMAM
+  STAJDA
+  TESLIM_BEKLENIYOR
+  DEGERLENDIRMEDE
+  KABUL
+  RED
+  IPTAL
+}
+
+model Firma {
+  id             String   @id @default(uuid()) @db.Uuid
+  ad             String
+  faaliyetAlani  String?
+  telefon        String?
+  faks           String?
+  eposta         String?
+  adres          String?
+  calisanSayisi  Int?
+  muhendisSayisi Int?
+  muhendisAlani  String?
+  kamuKurumu     Boolean  @default(false)
+  vergiNo        String?
+  vergiDairesi   String?
+  sgkNo          String?
+  bankaAdi       String?
+  ibanSifreli    String?
+  olusturuldu    DateTime @default(now())
+
+  basvurular StajBasvurusu[]
+
+  @@index([ad])
+  @@map("firma")
+}
+
+model StajBasvurusu {
+  id              String        @id @default(uuid()) @db.Uuid
+  ogrenciId       String        @db.Uuid
+  ogrenci         Ogrenci       @relation(fields: [ogrenciId], references: [kullaniciId], onDelete: Restrict)
+  firmaId         String?       @db.Uuid
+  firma           Firma?        @relation(fields: [firmaId], references: [id])
+  donem           StajDonemi
+  tur             StajTuru
+  durum           BasvuruDurumu @default(TASLAK)
+  baslangic       DateTime?     @db.Date
+  bitis           DateTime?     @db.Date
+  gunSayisi       Int?
+  cumartesiDahil  Boolean       @default(false)
+  /// Dönem içi stajda çalışılan günler: 1 = pazartesi … 6 = cumartesi
+  haftaGunleri    Int[]         @default([])
+  yurtdisi        Boolean       @default(false)
+  ucretli         Boolean       @default(false)
+  /// Firma ücretin bir kısmını işsizlik fonundan isteyecek: EK-2 ve EK-3'ün firma sütunları gerekir
+  devletKatkisi   Boolean       @default(false)
+  ucretTutari     Decimal?      @db.Decimal(10, 2)
+  yetkiliAdSoyad  String?
+  yetkiliUnvan    String?
+  yetkiliEposta   String?
+  yetkiliTelefon  String?
+  vlogAdresi      String?
+  komisyonNotu    String?
+  kabulEdilenGun  Int?
+  gonderildi      DateTime?
+  /// Defter ve vlog teslim edildiği an
+  teslimEdildi    DateTime?
+  /// Danışmanın notu OBS'ye girdiği an
+  obsGirildi      DateTime?
+  topluGonderimId String?       @db.Uuid
+  topluGonderim   TopluGonderim? @relation(fields: [topluGonderimId], references: [id])
+  olusturuldu     DateTime      @default(now())
+  guncellendi     DateTime      @updatedAt
+
+  belgeler     Belge[]
+  denetimler   BelgeDenetimi[]
+  durumGecmisi DurumGecmisi[]
+  hatirlatmalar Hatirlatma[]
+  defterOzeti  DefterOzeti?
+  sicilFisi    SicilFisi?
+
+  @@index([durum, gonderildi])
+  @@index([ogrenciId])
+  @@map("staj_basvurusu")
+}
+
+model DurumGecmisi {
+  id          BigInt         @id @default(autoincrement())
+  basvuruId   String         @db.Uuid
+  basvuru     StajBasvurusu  @relation(fields: [basvuruId], references: [id], onDelete: Cascade)
+  onceki      BasvuruDurumu?
+  yeni        BasvuruDurumu
+  aciklama    String?
+  yapanId     String?        @db.Uuid
+  yapan       Kullanici?     @relation(fields: [yapanId], references: [id], onDelete: SetNull)
+  zaman       DateTime       @default(now())
+
+  @@index([basvuruId, zaman])
+  @@map("durum_gecmisi")
+}
+
+/// Onaylanan öğrencilerin staj bürosuna toplu iletimi
+model TopluGonderim {
+  id           String    @id @default(uuid()) @db.Uuid
+  gonderenId   String    @db.Uuid
+  gonderen     Kullanici @relation(fields: [gonderenId], references: [id])
+  aliciEposta  String
+  ogrenciSayisi Int
+  gonderildi   DateTime?
+  hata         String?
+  olusturuldu  DateTime  @default(now())
+
+  basvurular StajBasvurusu[]
+
+  @@map("toplu_gonderim")
+}
+
+// ───────── Belgeler ve denetim ─────────
+
+enum BelgeTuru {
+  EK1
+  EK1A
+  EK2
+  EK3
+  ONAYLI_KABUL
+  STAJ_DEFTERI
+  SICIL_FISI
+  DEKONT
+  DIGER
+}
+
+model Belge {
+  id          String        @id @default(uuid()) @db.Uuid
+  basvuruId   String        @db.Uuid
+  basvuru     StajBasvurusu @relation(fields: [basvuruId], references: [id], onDelete: Cascade)
+  tur         BelgeTuru
+  surum       Int           @default(1)
+  dosyaAdi    String
+  mimeTuru    String
+  boyut       Int
+  sha256      String
+  /// Yüklendikten sonra başvuru bilgileri değişirse false olur; belge yeniden imzalatılır
+  gecerli     Boolean       @default(true)
+  icerik      BelgeIcerigi?
+  yukleyenId  String        @db.Uuid
+  yukleyen    Kullanici     @relation(fields: [yukleyenId], references: [id])
+  yuklendi    DateTime      @default(now())
+
+  denetimler BelgeDenetimi[]
+
+  @@unique([basvuruId, tur, surum])
+  @@map("belge")
+}
+
+/// Dosyanın kendisi; AES-256-GCM ile şifreli. Listeler yüklenirken okunmasın diye ayrı tablodadır.
+model BelgeIcerigi {
+  belgeId     String @id @db.Uuid
+  belge       Belge  @relation(fields: [belgeId], references: [id], onDelete: Cascade)
+  veriSifreli Bytes
+
+  @@map("belge_icerigi")
+}
+
+enum KuralGrubu {
+  OGRENCI
+  BELGE
+  FIRMA
+  TARIH
+  ONAY
+}
+
+enum KuralYontemi {
+  KOD
+  OCR
+  GORUNTU
+  YAPAY_ZEKA
+}
+
+/// 24 noktalı denetimin kural listesi; komisyon kuralları kapatabilir
+model DenetimKurali {
+  no        Int          @id
+  kod       String       @unique
+  ad        String
+  aciklama  String
+  grup      KuralGrubu
+  yontem    KuralYontemi
+  /// true: sağlanmazsa belge geri döner. false: yalnızca komisyona uyarı olur.
+  engelleyici Boolean    @default(true)
+  aktif     Boolean      @default(true)
+
+  sonuclar KuralSonucu[]
+
+  @@map("denetim_kurali")
+}
+
+enum DenetimDurumu {
+  BEKLIYOR
+  CALISIYOR
+  TAMAMLANDI
+  HATA
+}
+
+model BelgeDenetimi {
+  id         String        @id @default(uuid()) @db.Uuid
+  basvuruId  String        @db.Uuid
+  basvuru    StajBasvurusu @relation(fields: [basvuruId], references: [id], onDelete: Cascade)
+  belgeId    String?       @db.Uuid
+  belge      Belge?        @relation(fields: [belgeId], references: [id], onDelete: Cascade)
+  durum      DenetimDurumu @default(BEKLIYOR)
+  /// Servise ulaşılamazsa yeniden denenir; üçüncüde başvuru denetimsiz komisyona geçer
+  deneme     Int           @default(0)
+  hata       String?
+  basladi    DateTime?
+  bitti      DateTime?
+  olusturuldu DateTime     @default(now())
+
+  sonuclar KuralSonucu[]
+
+  @@index([durum, olusturuldu])
+  @@index([basvuruId])
+  @@map("belge_denetimi")
+}
+
+enum KuralDurumu {
+  GECTI
+  KALDI
+  UYARI
+  ATLANDI
+}
+
+model KuralSonucu {
+  denetimId String        @db.Uuid
+  denetim   BelgeDenetimi @relation(fields: [denetimId], references: [id], onDelete: Cascade)
+  kuralNo   Int
+  kural     DenetimKurali @relation(fields: [kuralNo], references: [no])
+  durum     KuralDurumu
+  mesaj     String?
+  guven     Float?
+
+  @@id([denetimId, kuralNo])
+  @@map("kural_sonucu")
+}
+
+// ───────── Defter ve sicil ─────────
+
+model DefterOzeti {
+  basvuruId       String        @id @db.Uuid
+  basvuru         StajBasvurusu @relation(fields: [basvuruId], references: [id], onDelete: Cascade)
+  durum           DenetimDurumu @default(BEKLIYOR)
+  deneme          Int           @default(0)
+  basladi         DateTime?
+  hata            String?
+  /// Özet kişisel bilgi içerebilir, şifreli tutulur
+  ozetSifreli     String?
+  kalitePuani     Int?
+  puanGerekcesi   String?
+  sayfaSayisi     Int?
+  imzaliSayfa     Int?
+  /// Komisyona gösterilen ayrıntılar: imzasız ve tarihsiz sayfalar, karekod, okunabilirlik
+  bulgular        Json?
+  /// "yapay zekâ" ya da "kural" ile üretildi
+  yontem          String?
+  olusturuldu     DateTime      @default(now())
+
+  @@index([durum, olusturuldu])
+  @@map("defter_ozeti")
+}
+
+/// Gizli belge: taraması "belge" tablosunda SICIL_FISI türüyle durur. Öğrenci teslim tarihini görür, notları ve taramayı göremez.
+model SicilFisi {
+  basvuruId         String        @id @db.Uuid
+  basvuru           StajBasvurusu @relation(fields: [basvuruId], references: [id], onDelete: Restrict)
+  teslimAlindi      DateTime      @db.Date
+  /// Amir değerlendirmesi: 4 pekiyi, 3 iyi, 2 orta, 1 başarısız
+  devam             Int
+  sorumluluk        Int
+  isiVaktindeYapma  Int
+  grupCalismasi     Int
+  kendiniGelistirme Int
+  arsivleyenId      String        @db.Uuid
+  arsivleyen        Kullanici     @relation(fields: [arsivleyenId], references: [id])
+  olusturuldu       DateTime      @default(now())
+  guncellendi       DateTime      @updatedAt
+
+  @@index([teslimAlindi])
+  @@map("sicil_fisi")
+}
+
+// ───────── Kurallar, takvim, şablonlar ─────────
+
+enum AyarTuru {
+  SAYI
+  TARIH
+  AY_GUN
+  EVET_HAYIR
+  EPOSTA
+}
+
+model Ayar {
+  anahtar     String   @id
+  deger       String
+  tur         AyarTuru
+  grup        String
+  ad          String
+  aciklama    String?
+  kaynak      String?
+  sira        Int      @default(0)
+  guncellendi DateTime @updatedAt
+
+  @@map("ayar")
+}
+
+enum TakvimTuru {
+  RESMI_TATIL
+  YARIM_GUN
+  SINAV
+  DERS_DONEMI
+  YAZ_OKULU
+}
+
+model TakvimOlayi {
+  id        Int        @id @default(autoincrement())
+  ad        String
+  tur       TakvimTuru
+  baslangic DateTime   @db.Date
+  bitis     DateTime   @db.Date
+
+  @@unique([ad, baslangic])
+  @@index([baslangic, bitis])
+  @@map("takvim_olayi")
+}
+
+model BelgeSablonu {
+  kod         String  @id
+  ad          String
+  aciklama    String
+  dokumanNo   String?
+  revizyonNo  String?
+  dosyaYolu   String
+  bicim       String
+  sira        Int     @default(0)
+  aktif       Boolean @default(true)
+
+  @@map("belge_sablonu")
+}
+
+/// Yapay zekâya verilen komut metinleri; yönetici panelinden düzenlenir (Faz 3)
+model IstemSablonu {
+  kod         String   @id
+  ad          String
+  metin       String
+  surum       Int      @default(1)
+  guncellendi DateTime @updatedAt
+
+  @@map("istem_sablonu")
+}
+
+// ───────── Bildirim ve chatbot ─────────
+
+enum BildirimKanali {
+  UYGULAMA
+  EPOSTA
+  TELEGRAM
+  PUSH
+}
+
+model Bildirim {
+  id          BigInt         @id @default(autoincrement())
+  kullaniciId String         @db.Uuid
+  kullanici   Kullanici      @relation(fields: [kullaniciId], references: [id], onDelete: Cascade)
+  kanal       BildirimKanali
+  baslik      String
+  metin       String
+  baglanti    String?
+  okundu      DateTime?
+  gonderildi  DateTime?
+  hata        String?
+  deneme      Int            @default(0)
+  /// Dış kanallarda sıradaki deneme zamanı; boşsa artık denenmez
+  sonrakiDeneme DateTime?
+  olusturuldu DateTime       @default(now())
+
+  @@index([kullaniciId, okundu])
+  @@index([sonrakiDeneme])
+  @@map("bildirim")
+}
+
+/// Telefon ya da tarayıcı bildirimi (Web Push) aboneliği; her cihaz için bir kayıt
+model PushAbonelik {
+  adres       String    @id
+  p256dh      String
+  auth        String
+  kullaniciId String    @db.Uuid
+  kullanici   Kullanici @relation(fields: [kullaniciId], references: [id], onDelete: Cascade)
+  olusturuldu DateTime  @default(now())
+
+  @@index([kullaniciId])
+  @@map("push_abonelik")
+}
+
+/// Gönderilmiş hatırlatmalar; aynı hatırlatma iki kez gitmesin diye tutulur
+model Hatirlatma {
+  basvuruId   String         @db.Uuid
+  basvuru     StajBasvurusu  @relation(fields: [basvuruId], references: [id], onDelete: Cascade)
+  kod         String
+  olusturuldu DateTime       @default(now())
+
+  @@id([basvuruId, kod])
+  @@map("hatirlatma")
+}
+
+/// Posta sunucusu ve Telegram botu gibi gizli ayarlar; şifreli saklanır
+model GizliAyar {
+  anahtar     String   @id
+  degerSifreli String
+  guncellendi DateTime @updatedAt
+
+  @@map("gizli_ayar")
+}
+
+model SssKaydi {
+  id          Int      @id @default(autoincrement())
+  soru        String
+  yanit       String
+  yayinda     Boolean  @default(true)
+  olusturuldu DateTime @default(now())
+  guncellendi DateTime @updatedAt
+
+  kaynakSorular ChatSorusu[]
+
+  @@map("sss_kaydi")
+}
+
+enum SoruDurumu {
+  YANITLANDI
+  YANITSIZ
+  KAPSAM_DISI
+  HOCA_BEKLIYOR
+  HOCA_YANITLADI
+}
+
+model ChatSorusu {
+  id           BigInt     @id @default(autoincrement())
+  soranId      String?    @db.Uuid
+  soran        Kullanici? @relation("Soran", fields: [soranId], references: [id], onDelete: SetNull)
+  soru         String
+  yanit        String?
+  durum        SoruDurumu
+  yanitlayanId String?    @db.Uuid
+  yanitlayan   Kullanici? @relation("Yanitlayan", fields: [yanitlayanId], references: [id], onDelete: SetNull)
+  sssId        Int?
+  sss          SssKaydi?  @relation(fields: [sssId], references: [id], onDelete: SetNull)
+  olusturuldu  DateTime   @default(now())
+
+  @@index([durum, olusturuldu])
+  @@map("chat_sorusu")
+}
+
+/// Chatbotun bilgi maddeleri. Koddaki bilgi tabanı, yönetici ayarları ve SSS'den üretilir; elle değiştirilmez.
+model BilgiParcasi {
+  anahtar     String          @id
+  baslik      String
+  sorular     String[]
+  metin       String
+  kaynak      String
+  baglantiAd  String?
+  baglantiYol String?
+  /// İçerik ve gömme modelinin özeti; değişmeyen madde yeniden vektörlenmez
+  ozet        String
+  vektorler   BilgiVektoru[]
+
+  @@map("bilgi_parcasi")
+}
+
+model BilgiVektoru {
+  id      Int                   @id @default(autoincrement())
+  anahtar String
+  parca   BilgiParcasi          @relation(fields: [anahtar], references: [anahtar], onDelete: Cascade)
+  /// Boyut modele göre değiştiği için sabitlenmez. Birkaç yüz satırda dizinsiz tam arama yeterlidir.
+  gomme   Unsupported("vector")
+
+  @@index([anahtar])
+  @@map("bilgi_vektoru")
+}

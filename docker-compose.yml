@@ -1,0 +1,61 @@
+services:
+  veritabani:
+    image: pgvector/pgvector:pg16 # pgvector Faz 6'daki chatbot için
+    environment:
+      POSTGRES_USER: sys
+      POSTGRES_PASSWORD: sys # dışarıya port açılmaz, yalnızca site erişir
+      POSTGRES_DB: sys
+    networks: [ic]
+    volumes: [veritabani:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U sys -d sys"]
+      interval: 3s
+      retries: 20
+
+  # Belge okuma servisi: OCR ve görüntü işleme. İnternete çıkamaz, dışarıdan erişilemez, dosya saklamaz.
+  denetim:
+    build: ./denetim
+    environment:
+      SERVIS_ANAHTARI: "${SERVIS_ANAHTARI:-yalnizca-deneme-icin-anahtar}"
+    networks: [ic]
+    restart: unless-stopped
+
+  # Denemelerde postalar gerçek adreslere gitmez, buraya düşer: http://localhost:8025
+  posta:
+    image: axllent/mailpit:v1.27
+    ports: ["127.0.0.1:8025:8025"]
+    networks: [ic, default]
+    restart: unless-stopped
+
+  site:
+    build: .
+    depends_on:
+      veritabani: { condition: service_healthy }
+      denetim: { condition: service_started }
+    networks: [ic, default]
+    environment:
+      DATABASE_URL: postgresql://sys:sys@veritabani:5432/sys
+      ORNEK_VERI: "${ORNEK_VERI:-1}"
+      ILK_YONETICI_EPOSTA: "${ILK_YONETICI_EPOSTA:-}"
+      DENETIM_ADRESI: http://denetim:8000
+      SERVIS_ANAHTARI: "${SERVIS_ANAHTARI:-yalnizca-deneme-icin-anahtar}"
+      # İsteğe bağlı dil modeli (OpenAI uyumlu). Örnek: http://host.docker.internal:11434/v1
+      LLM_ADRESI: "${LLM_ADRESI:-}"
+      LLM_MODELI: "${LLM_MODELI:-}"
+      LLM_ANAHTARI: "${LLM_ANAHTARI:-}"
+      SMTP_ADRESI: "${SMTP_ADRESI:-smtp://posta:1025}"
+      POSTA_GONDEREN: "${POSTA_GONDEREN:-Staj Yönetim Sistemi <sys@ornek.test>}"
+      SITE_ADRESI: "${SITE_ADRESI:-http://localhost:3000}" # bildirimlerdeki bağlantılar için; yönetici panelinden de değişir
+      GOMME_MODELI: "${GOMME_MODELI:-}" # isteğe bağlı anlam modeli, örnek: bge-m3
+      CEREZ_GUVENLI: "${CEREZ_GUVENLI:-0}"
+    ports: ["127.0.0.1:3000:3000"] # yalnızca bu bilgisayardan açılır
+    volumes: [anahtarlar:/veri]
+    restart: unless-stopped
+
+networks:
+  ic:
+    internal: true
+
+volumes:
+  veritabani:
+  anahtarlar:

@@ -1,0 +1,9 @@
+node_modules
+.next
+.env
+*.tsbuildinfo
+next-env.d.ts
+src/generated
+veri
+__pycache__
+.pytest_cache

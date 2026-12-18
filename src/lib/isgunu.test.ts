@@ -1,0 +1,62 @@
+import { describe, expect, it } from "vitest";
+import { takvimVerileri } from "../../prisma/veriler";
+import { onerilenYazBaslangici, stajPlanla, type PlanGirdisi, type StajKurallari } from "./isgunu";
+
+const kurallar: StajKurallari = {
+  isgunu: 20, oncedenGun: 20, yazBaslangic: "06-01", yazSon: "07-15", donemIciSonGun: 10,
+  haftalikEnAz: 3, pazartesiBaslar: true, yarimGunSayilir: true,
+};
+const takvim = takvimVerileri.map(([ad, tur, baslangic, bitis]) => ({ ad, tur, baslangic, bitis: bitis ?? baslangic }));
+const plan = (d: Partial<PlanGirdisi>) =>
+  stajPlanla({ baslangic: "2027-07-05", donem: "YAZ", cumartesi: false, haftaGunleri: [], takvim, kurallar, bugun: "2026-12-17", ...d });
+const metinler = (p: ReturnType<typeof plan>, tur: string) => p.bulgular.filter((b) => b.tur === tur).map((b) => b.metin).join("\n");
+
+describe("yaz stajı", () => {
+  it("15 Temmuz tatilini atlar ve 20 işgününü 2 Ağustos'ta bitirir", () => {
+    const p = plan({});
+    expect(p.bitis).toBe("2027-08-02");
+    expect(p.gunler.filter((g) => g.durum === "staj")).toHaveLength(20);
+    expect(p.gunler.find((g) => g.tarih === "2027-07-15")?.durum).toBe("tatil");
+    expect(metinler(p, "hata")).toBe("");
+  });
+  it("cumartesi çalışılıyorsa daha erken biter", () => expect(plan({ cumartesi: true }).bitis).toBe("2027-07-28"));
+  it("son başvuru 20 gün öncesidir", () => expect(plan({}).sonBasvuru).toBe("2027-06-15"));
+  it("geç başlayan stajda son başvuru 15 Temmuz'u geçmez", () =>
+    expect(plan({ baslangic: "2027-08-16" }).sonBasvuru).toBe("2027-07-15"));
+  it("başvuru açılmadan yetişmeyen tarihi reddeder", () =>
+    expect(metinler(plan({ baslangic: "2027-06-14" }), "hata")).toContain("21 Haziran 2027"));
+  it("ders dönemine taşan yaz stajını reddeder", () =>
+    expect(metinler(plan({ baslangic: "2027-05-24" }), "hata")).toContain("Bahar dönemi"));
+  it("sınav çakışmasında uyarır", () =>
+    expect(metinler(plan({ baslangic: "2027-06-21" }), "uyari")).toContain("bütünleme"));
+  it("pazartesi dışında uyarır, hafta sonunda reddeder", () => {
+    expect(metinler(plan({ baslangic: "2027-07-06" }), "uyari")).toContain("salı");
+    expect(metinler(plan({ baslangic: "2027-07-10" }), "hata")).toContain("çalışılan bir gün değil");
+  });
+  it("takvimi girilmemiş yıl için uyarır", () =>
+    expect(metinler(plan({ baslangic: "2028-07-03" }), "uyari")).toContain("takvim"));
+  it("önerilen başlangıç uyarısızdır", () =>
+    expect(onerilenYazBaslangici({ cumartesi: false, haftaGunleri: [], takvim, kurallar, bugun: "2026-12-17" })).toBe("2027-07-05"));
+});
+
+describe("dönem içi staj", () => {
+  const ic = (d: Partial<PlanGirdisi>) => plan({ donem: "DONEM_ICI", baslangic: "2027-02-08", haftaGunleri: [1, 2, 3], ...d });
+  it("yalnızca seçilen günleri sayar, arifeyi sayar, bayramı saymaz", () => {
+    const p = ic({});
+    const d = (t: string) => p.gunler.find((g) => g.tarih === t)?.durum;
+    expect(d("2027-03-08")).toBe("staj");
+    expect(d("2027-03-09")).toBe("tatil");
+    expect(d("2027-02-11")).toBe("bos");
+    expect(p.bitis).toBe("2027-03-29");
+  });
+  it("arife ayarı kapatılınca arife sayılmaz", () =>
+    expect(ic({ kurallar: { ...kurallar, yarimGunSayilir: false } }).gunler.find((g) => g.tarih === "2027-03-08")?.durum).toBe("tatil"));
+  it("üç günden az seçimi reddeder", () => expect(metinler(ic({ haftaGunleri: [1, 2] }), "hata")).toContain("en az 3 gün"));
+  it("gün seçilmezse çökmez", () => expect(ic({ haftaGunleri: [] }).bitis).toBeNull());
+  it("son başvuruyu ayın 10'una çeker ve geçmişse söyler", () => {
+    const p = ic({});
+    expect(p.sonBasvuru).toBe("2027-01-10");
+    expect(metinler(ic({ bugun: "2027-01-11" }), "hata")).toContain("10 Ocak 2027");
+    expect(metinler(ic({ bugun: "2027-01-10" }), "hata")).toBe("");
+  });
+});
