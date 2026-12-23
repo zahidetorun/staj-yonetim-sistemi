@@ -63,6 +63,8 @@ model Ogrenci {
   kullanici   Kullanici @relation(fields: [kullaniciId], references: [id], onDelete: Cascade)
   ogrenciNo   String    @unique
   tcSifreli   String
+  /// Yalnızca yabancı kimlik numarasında (99 ile başlar) doldurulur; boşsa forma "T.C." yazılır
+  uyruk       String?
   /// TC'nin anahtarlı özeti: şifreyi çözmeden eşleştirme ve tekillik için
   tcOzet      String    @unique
   dogumTarihi DateTime? @db.Date
@@ -288,6 +290,8 @@ enum KuralGrubu {
   FIRMA
   TARIH
   ONAY
+  YETKILI
+  EK
 }
 
 enum KuralYontemi {
@@ -297,7 +301,7 @@ enum KuralYontemi {
   YAPAY_ZEKA
 }
 
-/// 24 noktalı denetimin kural listesi; komisyon kuralları kapatabilir
+/// Belge denetiminin kural listesi. 0-26: hocanın "EK-1 Denetim Kuralları" belgesindeki madde numaraları; 101 ve sonrası bizim ek kontrollerimiz.
 model DenetimKurali {
   no        Int          @id
   kod       String       @unique

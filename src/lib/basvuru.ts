@@ -9,7 +9,7 @@ export type BasvuruVerisi = {
   cumartesiDahil: boolean;
   haftaGunleri: number[];
   yurtdisi: boolean;
-  ogrenci: { ad: string; soyad: string; ogrenciNo: string; tc: string; dogumTarihi: Gun | null; telefon: string | null; eposta: string };
+  ogrenci: { ad: string; soyad: string; ogrenciNo: string; tc: string; uyruk?: string | null; dogumTarihi: Gun | null; telefon: string | null; eposta: string };
   firma: {
     ad: string | null; faaliyetAlani: string | null; telefon: string | null; faks: string | null; eposta: string | null; adres: string | null;
     calisanSayisi: number | null; muhendisSayisi: number | null; muhendisAlani: string | null; kamuKurumu: boolean;
@@ -69,13 +69,14 @@ export function basvuruyuDenetle(g: {
   const bulgular: Bulgu[] = [...(plan?.bulgular ?? [])];
   const hata = (kural: string, metin: string) => bulgular.push({ tur: "hata", metin, kural });
 
-  if (v.baslangic && v.baslangic <= g.bugun) hata("onceden_basvuru", "Staj başlangıcı geçmiş ya da bugün. Daha ileri bir tarih seç.");
+  if (v.baslangic && v.baslangic <= g.bugun) hata("onay_tarihi", "Staj başlangıcı geçmiş ya da bugün. Daha ileri bir tarih seç.");
   if (plan?.bitis && v.baslangic)
     for (const d of g.digerStajlar)
       if (d.baslangic <= plan.bitis && d.bitis >= v.baslangic)
         hata("onceki_staj", `Tarihler ${d.ad} ile çakışıyor (${uzunTarih(d.baslangic)} - ${uzunTarih(d.bitis)}).`);
-  if (v.firma.muhendisSayisi === 0) hata("sorumlu_muhendis", "Sorumlu mühendisi olmayan firmada staj yapılamaz.");
-  if (v.devletKatkisi && v.firma.kamuKurumu) hata("ucret_yurtdisi", "Kamu kurumları işsizlik fonu katkısından yararlanamaz. Bu seçeneği kaldır.");
+  if (v.firma.calisanSayisi === 0) hata("calisan", "Çalışan sayısı sıfırdan büyük olmalı.");
+  if (v.firma.muhendisSayisi === 0) hata("muhendis", "Sorumlu mühendisi olmayan firmada staj yapılamaz.");
+  if (v.devletKatkisi && v.firma.kamuKurumu) hata("ucret", "Kamu kurumları işsizlik fonu katkısından yararlanamaz. Bu seçeneği kaldır.");
   return { plan, bulgular };
 }
 

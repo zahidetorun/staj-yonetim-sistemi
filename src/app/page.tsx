@@ -22,7 +22,7 @@ export default async function AnaSayfa() {
     db.belgeSablonu.findMany({ where: { aktif: true }, orderBy: { sira: "asc" } }),
     oturumdaki(),
     ayarlar(),
-    db.denetimKurali.count(),
+    db.denetimKurali.count({ where: { no: { lt: 100 } } }),
   ]);
   const gun = bugun();
   const ilkBaslangic = onerilenYazBaslangici({ cumartesi: false, haftaGunleri: [], takvim, kurallar, bugun: gun });

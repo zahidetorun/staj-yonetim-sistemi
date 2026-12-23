@@ -46,7 +46,7 @@ def uret(sablon: Path, hedef: Path, gun=20, imzasiz=(), kopya=(), vlog=None, bas
     kapak = Image.new("RGB", (1700, 2200), "white")
     d = ImageDraw.Draw(kapak)
     d.text((560, 600), "STAJ DEFTERİ", font=yazi(80), fill="black")
-    d.text((400, 1100), "Adı Soyadı: Zeynep Defterli\nÖğrenci No: 209913007", font=yazi(40), fill="black")
+    d.text((400, 1100), "Adı Soyadı: Zeynep Defterli\nÖğrenci No: 202313709907", font=yazi(40), fill="black")
     sayfalar.append(kapak)
     t = bas
     for n in range(1, gun + 1):

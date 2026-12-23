@@ -29,7 +29,7 @@ export function veriyeCevir(b: BasvuruKaydi): BasvuruVerisi {
     tur: b.tur, donem: b.donem, baslangic: b.baslangic && gunden(b.baslangic), cumartesiDahil: b.cumartesiDahil,
     haftaGunleri: b.haftaGunleri, yurtdisi: b.yurtdisi,
     ogrenci: {
-      ...o.kullanici, ogrenciNo: o.ogrenciNo, tc: coz(o.tcSifreli), dogumTarihi: o.dogumTarihi && gunden(o.dogumTarihi),
+      ...o.kullanici, ogrenciNo: o.ogrenciNo, tc: coz(o.tcSifreli), uyruk: o.uyruk, dogumTarihi: o.dogumTarihi && gunden(o.dogumTarihi),
     },
     firma: {
       ad: f?.ad || null, faaliyetAlani: f?.faaliyetAlani ?? null, telefon: f?.telefon ?? null, faks: f?.faks ?? null, eposta: f?.eposta ?? null,

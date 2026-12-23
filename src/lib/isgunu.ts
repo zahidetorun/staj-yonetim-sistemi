@@ -16,7 +16,7 @@ export type StajKurallari = {
 };
 
 export type PlanGunu = { tarih: Gun; durum: "staj" | "tatil" | "bos"; sira?: number; ad?: string; sinav?: string };
-/** `kural`: 24 noktalı denetimdeki karşılığı */
+/** `kural`: belge denetimindeki kuralın kodu */
 export type Bulgu = { tur: "hata" | "uyari" | "bilgi"; metin: string; kural?: string };
 export type Plan = { gunler: PlanGunu[]; bitis: Gun | null; sonBasvuru: Gun; bulgular: Bulgu[] };
 
@@ -60,7 +60,7 @@ export function stajPlanla(g: PlanGirdisi): Plan {
     donem === "YAZ" ? [1, 2, 3, 4, 5, ...(g.cumartesi ? [6] : [])] : g.haftaGunleri.filter((n) => n >= 1 && n <= 6),
   );
   if (donem === "DONEM_ICI" && calisilan.size < k.haftalikEnAz)
-    hata("takvim", `Dönem içi stajda haftada en az ${k.haftalikEnAz} gün seçmelisin.`);
+    hata("tarih_uygunlugu", `Dönem içi stajda haftada en az ${k.haftalikEnAz} gün seçmelisin.`);
 
   const gunler: PlanGunu[] = [];
   let sira = 0;
@@ -95,7 +95,12 @@ export function stajPlanla(g: PlanGirdisi): Plan {
           `En erken ${uzunTarih(gunEkle(acilis, k.oncedenGun))} günü başlayabilirsin.`,
       );
   }
-  if (sonBasvuru < g.bugun) hata("onceden_basvuru", `Bu başlangıç için son başvuru günü ${uzunTarih(sonBasvuru)} idi. Daha ileri bir tarih seç.`);
+  if (sonBasvuru < g.bugun) hata("onay_tarihi", `Bu başlangıç için son başvuru günü ${uzunTarih(sonBasvuru)} idi. Daha ileri bir tarih seç.`);
+
+  // Yaz stajı, bahar bütünleme sınavları bittikten sonra başlar (madde 26)
+  const butunleme = donem === "YAZ" && takvim.find((o) => o.tur === "SINAV" && /b[üu]t[üu]nleme/i.test(o.ad) && o.bitis.slice(0, 4) === baslangic.slice(0, 4) && o.bitis.slice(5) >= "05-01" && o.bitis.slice(5) < "08-15");
+  const erken = butunleme && baslangic <= butunleme.bitis ? butunleme : null;
+  if (erken) hata("tarih_uygunlugu", `Yaz stajı ${erken.ad} bittikten sonra başlar. En erken ${uzunTarih(gunEkle(erken.bitis, 1))} günü başlayabilirsin.`);
 
   // Dönem ve sınav çakışmaları
   if (bitis) {
@@ -104,14 +109,14 @@ export function stajPlanla(g: PlanGirdisi): Plan {
     for (const o of takvim.filter(cakisan)) {
       const stajGunuVar = gunler.some((x) => x.durum === "staj" && icinde(x.tarih, o));
       if (!stajGunuVar) continue;
-      if (o.tur === "SINAV") uyari("takvim", `Planın ${o.ad} ile çakışıyor. Aktif öğrenciler bu günlerde staj yapamaz.`);
+      if (o.tur === "SINAV" && o !== erken) uyari("tarih_uygunlugu", `Planın ${o.ad} ile çakışıyor. Aktif öğrenciler bu günlerde staj yapamaz.`);
       if (o.tur === "DERS_DONEMI" && donem === "YAZ")
-        hata("takvim", `Planın ${o.ad} ile çakışıyor. Bu tarihler için dönem içi stajı seç.`);
+        hata("tarih_uygunlugu", `Planın ${o.ad} ile çakışıyor. Bu tarihler için dönem içi stajı seç.`);
       if (o.tur === "YAZ_OKULU" && donem === "YAZ")
         bilgi("Planın yaz okuluna denk geliyor. Yaz okuluna kayıtlıysan dönem içi staj kuralları geçerli olabilir.");
     }
     const takvimSonu = takvim.reduce((a, o) => (o.bitis > a ? o.bitis : a), "");
-    if (bitis > takvimSonu) uyari("isgunu", "Bu tarihler için akademik takvim henüz girilmemiş. Tatiller hesaba katılmadı.");
+    if (bitis > takvimSonu) uyari("tarih_uygunlugu", "Bu tarihler için akademik takvim henüz girilmemiş. Tatiller hesaba katılmadı.");
   }
   return { gunler, bitis, sonBasvuru, bulgular };
 }

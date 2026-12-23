@@ -6,6 +6,7 @@ import { after } from "next/server";
 import { z } from "zod";
 import { Prisma } from "@/generated/prisma/client";
 import { bilgiyiEsitle } from "@/lib/chatbot/arama";
+import { adSoyadGecerli, ogrenciNoGecerli, yabanciKimlik } from "@/lib/bicim";
 import { db } from "@/lib/db";
 import type { FormDurumu } from "@/lib/form";
 import { kaydet } from "@/lib/kayit";
@@ -13,7 +14,7 @@ import { tcGecerli } from "@/lib/kimlik";
 import { rolGerekli } from "@/lib/oturum";
 import { ROL_BILGISI, ROLLER } from "@/lib/roller";
 import { geciciSifre, ozetle, sifrele } from "@/lib/sifreleme";
-import { dbTarihi, gunGecerli, uzunTarih } from "@/lib/tarih";
+import { bugun, dbTarihi, gunGecerli, uzunTarih } from "@/lib/tarih";
 
 const tarih = z.string().refine(gunGecerli, "Geçerli bir tarih seç.");
 const bosIse = <T extends z.ZodType>(s: T) => z.preprocess((v) => (v === "" || v === null ? undefined : v), s.optional());
@@ -27,11 +28,12 @@ const kullaniciSemasi = z.object({
   rol: z.enum(ROLLER, "Rol seç."),
 });
 const ogrenciSemasi = z.object({
-  ogrenciNo: z.string().trim().regex(/^\d{6,15}$/, "Öğrenci numarası yalnızca rakamlardan oluşur."),
+  ogrenciNo: z.string().trim().refine((n) => ogrenciNoGecerli(n, Number(bugun().slice(0, 4))), "Öğrenci numarası 12 hanelidir ve YYYY13709NNN düzenindedir; örneğin 202313709045."),
   tc: z.string().trim().refine(tcGecerli, "TC kimlik numarası hatalı. 11 haneyi kontrol et."),
   dogumTarihi: bosIse(tarih),
   danismanId: bosIse(z.uuid("Danışman seç.")),
-});
+  uyruk: bosIse(z.string().trim().regex(/^[\p{L} ]{2,40}$/u, "Uyruğu yalnızca harflerle yaz.")),
+}).refine((o) => !yabanciKimlik(o.tc) || o.uyruk, "99 ile başlayan numarada uyruğu da yaz.");
 
 export async function kullaniciEkle(_: FormDurumu, veri: FormData): Promise<FormDurumu> {
   const y = await rolGerekli("YONETICI");
@@ -43,9 +45,10 @@ export async function kullaniciEkle(_: FormDurumu, veri: FormData): Promise<Form
   if (s.data.rol === "OGRENCI") {
     const o = ogrenciSemasi.safeParse(ham);
     if (!o.success) return ilkHata(o.error);
+    if (!adSoyadGecerli(`${s.data.ad} ${s.data.soyad}`)) return { hata: "Ad ve soyad yalnızca harflerden oluşmalı, her sözcük en az iki harf olmalı." };
     const { tc, dogumTarihi, danismanId, ogrenciNo } = o.data;
     if (danismanId && !(await db.kullanici.findFirst({ where: { id: danismanId, rol: "DANISMAN" } }))) return { hata: "Danışman bulunamadı." };
-    ogrenci = { create: { ogrenciNo, danismanId, tcSifreli: sifrele(tc), tcOzet: ozetle(tc), dogumTarihi: dogumTarihi && dbTarihi(dogumTarihi) } };
+    ogrenci = { create: { ogrenciNo, danismanId, uyruk: yabanciKimlik(tc) ? o.data.uyruk : null, tcSifreli: sifrele(tc), tcOzet: ozetle(tc), dogumTarihi: dogumTarihi && dbTarihi(dogumTarihi) } };
   }
 
   const sifre = geciciSifre();

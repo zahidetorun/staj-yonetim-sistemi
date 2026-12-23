@@ -7,7 +7,7 @@ import { istemKaydet, kuralDegistir } from "../islemler";
 
 export const metadata: Metadata = { title: "Belge denetimi" };
 
-const GRUPLAR = { OGRENCI: "Öğrenci bilgileri", BELGE: "Belgenin kendisi", FIRMA: "Firma", TARIH: "Tarihler", ONAY: "İmza, kaşe ve beyan" };
+const GRUPLAR = { BELGE: "Belge", OGRENCI: "Öğrencinin", FIRMA: "Staj yapılan yerin", YETKILI: "İşveren veya yetkilinin", ONAY: "Öğrencinin onayı", TARIH: "Tarihler", EK: "Ek kontroller" };
 const yontemler = (yapayZeka: boolean) => ({ KOD: "Kesin kural", OCR: "Metin okuma", GORUNTU: "Görüntü işleme", YAPAY_ZEKA: yapayZeka ? "Yapay zekâ" : "Anahtar sözcük" });
 
 export default async function Denetim() {
@@ -17,7 +17,7 @@ export default async function Denetim() {
   const YONTEMLER = yontemler(yapayZeka);
   return (
     <>
-      <Baslik aciklama="Yüklenen belgelerde bakılacak 24 nokta. Kapattığın kurala yeni denetimlerde bakılmaz.">Belge denetimi</Baslik>
+      <Baslik aciklama="0-26 arası numaralar komisyonun denetim kuralları belgesindeki maddelerdir; 101 ve sonrası ek kontrollerdir. Kapattığın kurala yeni denetimlerde bakılmaz.">Belge denetimi</Baslik>
       {(Object.keys(GRUPLAR) as (keyof typeof GRUPLAR)[]).map((g) => (
         <section key={g} className="mb-8">
           <h2 className="mb-3 text-xl">{GRUPLAR[g]}</h2>

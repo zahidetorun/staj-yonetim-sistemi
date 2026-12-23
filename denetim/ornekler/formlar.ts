@@ -26,7 +26,7 @@ const liste = kisiler.map(([ad, soyad], i) => {
   const veri: BasvuruVerisi = {
     tur: i % 3 ? "STAJ_I" : "STAJ_II", donem: donemIci ? "DONEM_ICI" : "YAZ", baslangic: donemIci ? "2027-02-08" : "2027-07-05", cumartesiDahil: false,
     haftaGunleri: donemIci ? [1, 2, 3] : [], yurtdisi: false, ucretli: true, devletKatkisi: true, ucretTutari: 9000 + i * 250,
-    ogrenci: { ad, soyad, ogrenciNo: `2099130${10 + i}`, tc: tc(i + 1), dogumTarihi: `200${3 + (i % 3)}-0${i + 1}-1${i}`, telefon: `0500 000 00 ${10 + i}`, eposta: `ornek${i + 1}@ornek.test` },
+    ogrenci: { ad, soyad, ogrenciNo: `2023137099${10 + i}`, tc: tc(i + 1), dogumTarihi: `200${3 + (i % 3)}-0${i + 1}-1${i}`, telefon: `0500 000 00 ${10 + i}`, eposta: `ornek${i + 1}@ornek.test` },
     firma: { ad: firma, faaliyetAlani: alan, telefon: "0266 000 00 00", faks: null, eposta: "bilgi@ornek.test", adres, calisanSayisi: 12 + i, muhendisSayisi: 2 + i, muhendisAlani: "Bilgisayar", kamuKurumu: false,
       vergiNo: "0123456789", vergiDairesi: "Kurtdereli", sgkNo: "1234567890", bankaAdi: "Örnek Bank / Merkez", iban: "TR330006100519786457841326" },
     yetkili: { adSoyad: "Ali Örnek", unvan: "Yazılım Müdürü", eposta: "ali@ornek.test", telefon: "0500 111 11 11" },

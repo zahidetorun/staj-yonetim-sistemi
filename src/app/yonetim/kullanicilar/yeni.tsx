@@ -22,8 +22,9 @@ export function YeniKullanici({ danismanlar }: { danismanlar: { id: string; ad: 
         <label className="alan"><span>Telefon (isteğe bağlı)</span><input className="girdi" name="telefon" type="tel" /></label>
         {rol === "OGRENCI" && (
           <>
-            <label className="alan"><span>Öğrenci numarası</span><input className="girdi" name="ogrenciNo" inputMode="numeric" required /></label>
+            <label className="alan"><span>Öğrenci numarası</span><input className="girdi" name="ogrenciNo" inputMode="numeric" required maxLength={12} placeholder="202313709045" /></label>
             <label className="alan"><span>TC kimlik numarası</span><input className="girdi" name="tc" inputMode="numeric" autoComplete="off" required maxLength={11} /><span className="ipucu">Şifrelenerek saklanır</span></label>
+            <label className="alan"><span>Uyruk (yalnızca yabancı öğrencide)</span><input className="girdi" name="uyruk" maxLength={40} /><span className="ipucu">Numara 99 ile başlıyorsa gerekir; forma yazılır</span></label>
             <label className="alan"><span>Doğum tarihi (isteğe bağlı)</span><input className="girdi" name="dogumTarihi" type="date" /></label>
             <label className="alan"><span>Danışman (isteğe bağlı)</span>
               <select className="girdi" name="danismanId"><option value="">Sonra atanacak</option>{danismanlar.map((d) => <option key={d.id} value={d.id}>{d.ad}</option>)}</select>

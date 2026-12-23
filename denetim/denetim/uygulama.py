@@ -2,6 +2,7 @@
 import hmac
 import logging
 import os
+from datetime import date
 from typing import Annotated
 
 from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, UploadFile
@@ -32,7 +33,9 @@ class BeklenenGirdisi(BaseModel):
     dogum_tarihi: str
     baslangic: str
     bitis: str
-    alanlar: dict[str, str]
+    alanlar: dict[str, str] = {}
+    uyruk: str | None = None
+    yukleme: date | None = None
 
 
 @uygulama.get("/saglik")
@@ -53,7 +56,7 @@ def denetle_ucu(dosya: Annotated[UploadFile, File()], beklenen: Annotated[str, F
     if len(veri) > EN_BUYUK:
         raise HTTPException(413)
     try:
-        return denetle(veri, Beklenen(**b.model_dump()))
+        return denetle(veri, Beklenen(**b.model_dump(mode="json")))
     except OkunamayanDosya as e:
         return {"kurallar": {"okunaklilik": sonuc(KALDI, f"{e} Yeniden tarayıp yükle.")}, "metin": "", "sayfa": 0}
     except Exception:

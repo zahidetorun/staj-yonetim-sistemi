@@ -22,7 +22,7 @@ export function kabulFormu(sablon: Uint8Array, { veri: v, bitis, gunSayisi, once
   const f = new WordFormu(sablon);
   f.paragraftaDegistir(2, /^[….\s]+/, "Bilgisayar ");
   const { ogrenci: o, firma: i, yetkili: y } = v;
-  f.yaz(0, 0, 1, `${o.tc} / T.C.`);
+  f.yaz(0, 0, 1, `${o.tc} / ${o.uyruk || "T.C."}`);
   f.yaz(0, 1, 1, adSoyad(o));
   f.yaz(0, 2, 1, tarih(o.dogumTarihi));
   f.yaz(0, 3, 1, o.ogrenciNo);

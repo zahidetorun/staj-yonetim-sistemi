@@ -1,6 +1,6 @@
 type Satir = { kuralNo: number; mesaj: string | null; kural: { ad: string; aciklama: string } };
 
-/** 24 noktalı denetimin sonucu: önce sorunlar, geçen kurallar kapalı listede */
+/** Belge denetiminin sonucu: önce sorunlar, geçen kurallar kapalı listede */
 export function DenetimSonucu({ kalan, uyari = [], gecen = [], atlanan = [] }: { kalan: Satir[]; uyari?: Satir[]; gecen?: Satir[]; atlanan?: Satir[] }) {
   const sorunlar = [...kalan.map((s) => [s, "border-l-kase", "Sorun"] as const), ...uyari.map((s) => [s, "border-l-fosfor", "Uyarı"] as const)];
   return (
@@ -9,7 +9,7 @@ export function DenetimSonucu({ kalan, uyari = [], gecen = [], atlanan = [] }: {
         <ul className="sayfa">
           {sorunlar.map(([s, renk, ad]) => (
             <li key={s.kuralNo} className={`border-b border-l-8 border-b-cizgi px-4 py-3 last:border-b-0 ${renk}`}>
-              <p className="font-semibold"><span className="sr-only">{ad}: </span>{s.kural.ad}</p>
+              <p className="font-semibold"><span className="sr-only">{ad}: </span>{s.kuralNo < 100 && `${s.kuralNo}. `}{s.kural.ad}</p>
               <p>{s.mesaj ?? s.kural.aciklama}</p>
             </li>
           ))}

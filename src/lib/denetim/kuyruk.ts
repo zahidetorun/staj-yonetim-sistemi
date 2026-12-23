@@ -4,7 +4,7 @@ import { bildir, roleBildir } from "../bildirim";
 import { db } from "../db";
 import { TUR_ADI } from "../durum";
 import { dosyaCoz } from "../sifreleme";
-import { gunden } from "../tarih";
+import { bugun, gunden } from "../tarih";
 import { belgeSonuclariniEkle, bilgiKurallari, karar } from "./kurallar";
 import { belgeyiOku, firmaAlani } from "./servis";
 
@@ -30,12 +30,12 @@ async function denetle(basvuruId: string) {
   const [tanimlar, sablonlar, alan] = await Promise.all([
     db.denetimKurali.findMany(), db.belgeSablonu.findMany({ select: { kod: true, revizyonNo: true } }), firmaAlani(d.veri.firma.faaliyetAlani),
   ]);
-  let s = { ...bilgiKurallari(d.veri, d.bulgular), firma_bilgisi: alan };
+  let s = { ...bilgiKurallari(d.veri, d.bulgular, Number(bugun().slice(0, 4))), firma_alani: alan };
   for (const { tur, belge } of d.gerekenler) {
     if (!belge || !b.bitis) throw new Error("Denetlenecek belge yok");
     const icerik = await db.belgeIcerigi.findUniqueOrThrow({ where: { belgeId: belge.id } });
     s = belgeSonuclariniEkle(s, tur, await belgeyiOku({
-      tur, veri: dosyaCoz(icerik.veriSifreli, belge.id), mime: belge.mimeTuru, basvuru: d.veri, bitis: gunden(b.bitis),
+      tur, veri: dosyaCoz(icerik.veriSifreli, belge.id), mime: belge.mimeTuru, yuklendi: belge.yuklendi, basvuru: d.veri, bitis: gunden(b.bitis),
       revizyon: sablonlar.find((x) => x.kod === tur)?.revizyonNo ?? null,
     })) as typeof s;
   }

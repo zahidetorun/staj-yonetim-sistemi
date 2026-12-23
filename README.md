@@ -58,7 +58,7 @@ Hepsinin şifresi `SysDeneme2026`. Kişiler, firmalar ve TC numaraları uydurmad
 
 - Ana sayfa: staj planlayıcı, 17 adım, formlar
 - E-posta ve şifreyle giriş (JWT), 5 rol, her role ayrı panel
-- Yönetici: kullanıcılar, staj kuralları, akademik takvim, 24 denetim kuralı, erişim kaydı
+- Yönetici: kullanıcılar, staj kuralları, akademik takvim, denetim kuralları, erişim kaydı
 - Sonraki fazların tabloları da hazır; ekranları henüz yok
 
 ## Faz 2'de neler var
@@ -71,7 +71,7 @@ Hepsinin şifresi `SysDeneme2026`. Kişiler, firmalar ve TC numaraları uydurmad
 ## Faz 3'te neler var
 
 - `denetim/`: taranmış formu okuyan Python servisi (FastAPI, Tesseract, OpenCV). İnternete çıkmaz, dosya saklamaz.
-- 24 noktalı denetim. Açık eksikte başvuru nedeniyle birlikte öğrenciye döner; kararsız durum komisyona uyarı olur.
+- 25 maddelik denetim. Maddeler ve numaraları hocanın "EK-1 Denetim Kuralları" belgesindendir (17.10.2026, sürüm 1); 101 ve sonrası ek kontrollerdir. Dönem içi formda (EK-1A) da aynı maddelere bakılır. Açık eksikte başvuru nedeniyle birlikte öğrenciye döner; kararsız durum komisyona uyarı olur.
 - Öğrenci denetimin yanıldığını düşünürse "Belgem doğru, komisyon incelesin" diyebilir.
 - Servis çalışmıyorsa başvuru üç denemeden sonra denetimsiz komisyona geçer.
 
@@ -193,7 +193,7 @@ Firma denetiminde modele yalnızca faaliyet alanı gönderilir. Komut metni yön
 | Yer | İçerik |
 |---|---|
 | `prisma/schema.prisma` | Veritabanı tabloları |
-| `prisma/veriler.ts` | Başlangıç kuralları, takvim, 24 denetim kuralı (kaynaklarıyla) |
+| `prisma/veriler.ts` | Başlangıç kuralları, takvim, denetim kuralları (kaynaklarıyla) |
 | `src/lib/isgunu.ts` | İşgünü ve başvuru tarihi hesabı |
 | `src/lib/oturum.ts`, `src/proxy.ts` | Oturum ve rol yetkisi |
 | `src/lib/sifreleme.ts` | TC, IBAN ve dosya şifreleme (AES-256-GCM) |

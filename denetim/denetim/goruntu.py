@@ -1,7 +1,10 @@
 """Dosyayı sayfa görüntülerine çevirme ve taramayı düzeltme."""
+from dataclasses import dataclass, field
+
 import cv2
 import numpy as np
 import pypdfium2 as pdfium
+import pypdfium2.raw as pdfium_c
 
 GENISLIK = 1654  # 200 DPI'da A4 genişliği; bütün ölçüler buna göre
 EN_FAZLA_SAYFA = 4
@@ -44,6 +47,60 @@ def sayfalar(veri: bytes) -> list[np.ndarray]:
     if img is None:
         raise OkunamayanDosya("Görüntü açılamadı.")
     return [img]
+
+
+@dataclass
+class Yapi:
+    """İlk sayfanın PDF içindeki yapısı. Fotoğraf ya da PNG yüklendiyse boş kalır."""
+
+    resim_orani: float = 1.0  # resimlerin sayfada kapladığı pay; taramada 1'e yakındır
+    ekler: list[tuple[int, int, int, int]] = field(default_factory=list)  # sonradan konmuş küçük resim ve işaretler (piksel)
+
+
+def pdf_yapisi(veri: bytes) -> Yapi:
+    if veri[:5] != b"%PDF-":
+        return Yapi()
+    s = pdfium.PdfDocument(veri)[0]
+    en, boy = s.get_size()
+    olcek, alan, ekler = GENISLIK / min(en, boy), 0.0, []
+
+    def ekle(x0, y0, x1, y1):
+        ekler.append((int(x0 * olcek), int((boy - y1) * olcek), int(x1 * olcek), int((boy - y0) * olcek)))
+
+    def resimli(o) -> bool:
+        return any(True for _ in s.get_objects(filter=[pdfium_c.FPDF_PAGEOBJ_IMAGE], form=o, max_depth=6, level=1))
+
+    for o in s.get_objects(filter=[pdfium_c.FPDF_PAGEOBJ_IMAGE, pdfium_c.FPDF_PAGEOBJ_FORM], max_depth=1):
+        if o.type == pdfium_c.FPDF_PAGEOBJ_FORM and not resimli(o):
+            continue
+        x0, y0, x1, y1 = o.get_bounds()
+        x0, y0, x1, y1 = max(0, x0), max(0, y0), min(en, x1), min(boy, y1)
+        if x1 <= x0 or y1 <= y0:
+            continue
+        pay = (x1 - x0) * (y1 - y0) / (en * boy)
+        alan += pay
+        if pay < 0.25:
+            ekle(x0, y0, x1, y1)
+    # PDF programında sonradan eklenen imza, damga ve çizimler
+    for i in range(pdfium_c.FPDFPage_GetAnnotCount(s)):
+        a = pdfium_c.FPDFPage_GetAnnot(s, i)
+        if pdfium_c.FPDFAnnot_GetSubtype(a) in (pdfium_c.FPDF_ANNOT_STAMP, pdfium_c.FPDF_ANNOT_INK, pdfium_c.FPDF_ANNOT_FREETEXT):
+            r = pdfium_c.FS_RECTF()
+            if pdfium_c.FPDFAnnot_GetRect(a, r):
+                ekle(r.left, min(r.bottom, r.top), r.right, max(r.bottom, r.top))
+        pdfium_c.FPDFPage_CloseAnnot(a)
+    return Yapi(min(alan, 1.0), ekler)
+
+
+def siyah_beyaz(img: np.ndarray) -> bool:
+    """Yalnızca siyah ve beyazdan oluşan taramada mürekkebin tonu görülemez."""
+    g = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
+    return float(((g > 40) & (g < 215)).mean()) < 0.004
+
+
+def taranmamis_gibi(img: np.ndarray) -> bool:
+    """Kâğıdın her yeri birebir aynı beyazsa ve sayfa hiç eğik değilse belge büyük olasılıkla ekrandan alınmıştır."""
+    return float((img.min(axis=2) >= 254).mean()) > 0.75 and abs(egiklik(cv2.cvtColor(img, cv2.COLOR_BGR2GRAY))) < 0.02
 
 
 def kagidi_bul(img: np.ndarray) -> np.ndarray:

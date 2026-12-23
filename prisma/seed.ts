@@ -11,7 +11,8 @@ const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: process.
 
 // Var olan kayıtlara dokunmaz: yöneticinin panelden yaptığı değişiklikler korunur.
 await db.ayar.createMany({ data: ayarVerileri.map((a, sira) => ({ ...a, sira })), skipDuplicates: true });
-await db.denetimKurali.createMany({ data: kuralVerileri.map((k, i) => ({ ...k, no: i + 1 })), skipDuplicates: true });
+// Kuralların metni koddan gelir ve yenilenir; panelden yalnızca açılıp kapatılabilirler, o seçim korunur.
+for (const { no, ...k } of kuralVerileri) await db.denetimKurali.upsert({ where: { no }, create: { no, ...k }, update: k });
 await db.belgeSablonu.createMany({ data: sablonVerileri.map((s, sira) => ({ ...s, sira })), skipDuplicates: true });
 await db.istemSablonu.createMany({ data: istemVerileri, skipDuplicates: true });
 if ((await db.takvimOlayi.count()) === 0)
@@ -77,7 +78,7 @@ async function ornekKullanicilar() {
         eposta: i === 0 ? "ogrenci@ornek.test" : `ogrenci${i + 1}@ornek.test`,
         ogrenci: {
           create: {
-            ogrenciNo: `2099130${String(i + 1).padStart(2, "0")}`, tcSifreli: sifrele(tc), tcOzet: ozetle(tc),
+            ogrenciNo: `2023137099${String(i + 1).padStart(2, "0")}`, tcSifreli: sifrele(tc), tcOzet: ozetle(tc),
             dogumTarihi: dbTarihi(`2004-0${i + 1}-15`), danismanId: danisman.id,
           },
         },
@@ -105,7 +106,7 @@ async function ornekKullanicilar() {
   const bitiren = await db.kullanici.create({
     data: {
       ...ortak, ad: "Zeynep", soyad: "Defterli", rol: "OGRENCI", telefon: "0500 000 00 07", eposta: "ogrenci7@ornek.test",
-      ogrenci: { create: { ogrenciNo: "209913007", tcSifreli: sifrele(tc), tcOzet: ozetle(tc), dogumTarihi: dbTarihi("2004-07-15"), danismanId: danisman.id } },
+      ogrenci: { create: { ogrenciNo: "202313709907", tcSifreli: sifrele(tc), tcOzet: ozetle(tc), dogumTarihi: dbTarihi("2004-07-15"), danismanId: danisman.id } },
     },
   });
   await db.stajBasvurusu.create({

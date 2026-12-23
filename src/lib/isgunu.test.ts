@@ -27,8 +27,11 @@ describe("yaz stajı", () => {
     expect(metinler(plan({ baslangic: "2027-06-14" }), "hata")).toContain("21 Haziran 2027"));
   it("ders dönemine taşan yaz stajını reddeder", () =>
     expect(metinler(plan({ baslangic: "2027-05-24" }), "hata")).toContain("Bahar dönemi"));
-  it("sınav çakışmasında uyarır", () =>
-    expect(metinler(plan({ baslangic: "2027-06-21" }), "uyari")).toContain("bütünleme"));
+  it("bahar bütünlemesi bitmeden başlayan stajı reddeder", () => {
+    expect(metinler(plan({ baslangic: "2027-06-21" }), "hata")).toContain("3 Temmuz 2027");
+    expect(metinler(plan({ baslangic: "2027-07-02" }), "hata")).toContain("bütünleme");
+    expect(metinler(plan({ baslangic: "2027-07-05" }), "hata")).toBe("");
+  });
   it("pazartesi dışında uyarır, hafta sonunda reddeder", () => {
     expect(metinler(plan({ baslangic: "2027-07-06" }), "uyari")).toContain("salı");
     expect(metinler(plan({ baslangic: "2027-07-10" }), "hata")).toContain("çalışılan bir gün değil");

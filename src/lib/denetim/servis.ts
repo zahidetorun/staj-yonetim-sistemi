@@ -1,6 +1,8 @@
 import "server-only";
 import { z } from "zod";
 import type { BasvuruVerisi } from "../basvuru";
+import { yabanciKimlik } from "../bicim";
+import { gunden } from "../tarih";
 import { dilModeliVar, modeleSor } from "./dil-modeli";
 import { alanKurali, type Sonuc, type Sonuclar } from "./kurallar";
 
@@ -11,8 +13,8 @@ const yanitSemasi = z.object({
 const tarih = (g: string | null) => (g ?? "").split("-").reverse().join(".");
 
 /** Taranmış belgeyi iç ağdaki Python servisine okutur. */
-export async function belgeyiOku(g: { tur: string; veri: Uint8Array<ArrayBuffer>; mime: string; revizyon: string | null; basvuru: BasvuruVerisi; bitis: string }): Promise<Sonuclar> {
-  const { ogrenci: o, firma: f } = g.basvuru;
+export async function belgeyiOku(g: { tur: string; veri: Uint8Array<ArrayBuffer>; mime: string; yuklendi: Date; revizyon: string | null; basvuru: BasvuruVerisi; bitis: string }): Promise<Sonuclar> {
+  const { ogrenci: o, firma: f, yetkili: y } = g.basvuru;
   const form = new FormData();
   form.set("dosya", new Blob([g.veri], { type: g.mime }), "belge");
   form.set(
@@ -20,14 +22,18 @@ export async function belgeyiOku(g: { tur: string; veri: Uint8Array<ArrayBuffer>
     JSON.stringify({
       tur: g.tur, revizyon: g.revizyon, tc: o.tc, ad_soyad: `${o.ad} ${o.soyad}`, ogrenci_no: o.ogrenciNo, dogum_tarihi: tarih(o.dogumTarihi),
       baslangic: tarih(g.basvuru.baslangic), bitis: tarih(g.bitis),
-      alanlar: { "Firma adı": f.ad ?? "", "Firma telefonu": f.telefon ?? "", ...(g.tur !== "EK2" && { "Yetkilinin adı": g.basvuru.yetkili.adSoyad ?? "" }) },
+      uyruk: yabanciKimlik(o.tc) && g.tur !== "EK2" ? o.uyruk : null, yukleme: gunden(new Date(g.yuklendi.getTime() + 3 * 3_600_000)),
+      alanlar: {
+        firma_adi: f.ad ?? "", firma_telefon: f.telefon ?? "",
+        ...(g.tur !== "EK2" && { faaliyet: f.faaliyetAlani ?? "", firma_eposta: f.eposta ?? "", yetkili_ad: y.adSoyad ?? "", yetkili_unvan: y.unvan ?? "", yetkili_eposta: y.eposta ?? "", yetkili_telefon: y.telefon ?? "" }),
+      },
     }),
   );
-  const y = await fetch(`${process.env.DENETIM_ADRESI ?? "http://localhost:8000"}/denetle`, {
+  const yanit = await fetch(`${process.env.DENETIM_ADRESI ?? "http://localhost:8000"}/denetle`, {
     method: "POST", body: form, headers: { "X-Servis-Anahtari": process.env.SERVIS_ANAHTARI ?? "" }, signal: AbortSignal.timeout(180_000),
   });
-  if (!y.ok) throw new Error(`Denetim servisi ${y.status} döndü`);
-  return yanitSemasi.parse(await y.json()).kurallar;
+  if (!yanit.ok) throw new Error(`Denetim servisi ${yanit.status} döndü`);
+  return yanitSemasi.parse(await yanit.json()).kurallar;
 }
 
 /**

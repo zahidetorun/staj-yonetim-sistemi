@@ -17,7 +17,10 @@ def beklenen(e) -> Beklenen:
     o, f, t = v["veri"]["ogrenci"], v["veri"]["firma"], lambda g: ".".join(reversed(g.split("-")))
     return Beklenen(
         tur=e["tur"], revizyon="02" if e["tur"] == "EK2" else "01", tc=o["tc"], ad_soyad=f"{o['ad']} {o['soyad']}", ogrenci_no=o["ogrenciNo"],
-        dogum_tarihi=t(o["dogumTarihi"]), baslangic=t(v["veri"]["baslangic"]), bitis=t(v["bitis"]), alanlar={"Firma adı": f["ad"], "Firma telefonu": f["telefon"]},
+        dogum_tarihi=t(o["dogumTarihi"]), baslangic=t(v["veri"]["baslangic"]), bitis=t(v["bitis"]), yukleme="2027-06-10",
+        alanlar={"firma_adi": f["ad"], "firma_telefon": f["telefon"]} | ({} if e["tur"] == "EK2" else {
+            "faaliyet": f["faaliyetAlani"], "firma_eposta": f["eposta"], "yetkili_ad": v["veri"]["yetkili"]["adSoyad"], "yetkili_unvan": v["veri"]["yetkili"]["unvan"],
+            "yetkili_eposta": v["veri"]["yetkili"]["eposta"], "yetkili_telefon": v["veri"]["yetkili"]["telefon"]}),
     )
 
 
@@ -31,17 +34,17 @@ def dogru_durum(kod, e):
         return e["durum"] not in ("bulanik", "kesik")
     if e["durum"] in ("bulanik", "kesik"):
         return None
-    if kod == "yapistirma":
-        return e["durum"] != "yapistirma"
     if kod in ("firma_imza", "firma_kase", "ogrenci_imza"):
-        if e["durum"] == "yapistirma":
-            return None
-        return kod not in e["eksik"] and not (kod == "ogrenci_imza" and "ogrenci_tarih" in e["eksik"])
+        if kod in e["eksik"]:
+            return False
+        return e["durum"] != "yapistirma" or (None if kod == "ogrenci_imza" else False)
+    if kod == "onay_tarihi":
+        return "ogrenci_tarih" not in e["eksik"]
     return True
 
 
 if __name__ == "__main__":
-    with Pool(2) as p:
+    with Pool() as p:
         sonuclar = p.map(calistir, ETIKET["ornekler"])
     tablo = {}
     for e, k in sonuclar:

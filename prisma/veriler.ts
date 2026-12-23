@@ -48,35 +48,44 @@ export const takvimVerileri: Olay[] = [
   ["Zafer Bayramı", "RESMI_TATIL", "2027-08-30"],
 ];
 
-type Kural = Omit<Prisma.DenetimKuraliCreateManyInput, "no">;
-const k = (kod: string, ad: string, aciklama: string, grup: Kural["grup"], yontem: Kural["yontem"], engelleyici = true): Kural => ({ kod, ad, aciklama, grup, yontem, engelleyici });
+type Kural = Prisma.DenetimKuraliCreateManyInput;
+const k = (no: number, kod: string, ad: string, aciklama: string, grup: Kural["grup"], yontem: Kural["yontem"], engelleyici = true): Kural => ({ no, kod, ad, aciklama, grup, yontem, engelleyici });
 
-// Şartname 5 örnek verir; kalanlar formlardan, el kitabından ve 17 adımlı süreçten derlendi.
+// 0-26: hocanın "EK-1 Zorunlu Staj Kabul Formu Denetim Kuralları" belgesi (17.10.2026, sürüm 1). 23 ve 24 o listede kaldırılmıştır.
+// 101 ve sonrası: o listede olmayan, formlardan ve el kitabından derlenen ek kontroller.
 export const kuralVerileri: Kural[] = [
-  k("tc", "TC kimlik numarası", "11 hane, sağlama basamakları doğru ve sistemdeki kayıtla aynı.", "OGRENCI", "OCR"),
-  k("ad_soyad", "Ad soyad", "Belgedeki ad soyad sistemdeki kayıtla eşleşiyor.", "OGRENCI", "OCR"),
-  k("ogrenci_no", "Öğrenci numarası", "Belgedeki numara sistemdeki kayıtla aynı.", "OGRENCI", "OCR"),
-  k("dogum_tarihi", "Doğum tarihi", "Gün-ay-yıl biçiminde ve kayıtla aynı.", "OGRENCI", "OCR"),
-  k("iletisim", "Telefon ve e-posta", "Öğrencinin telefonu ve e-posta adresi geçerli biçimde.", "OGRENCI", "KOD"),
-  k("sablon", "Güncel şablon", "Doküman ve revizyon numarası yürürlükteki formla aynı.", "BELGE", "OCR"),
-  k("form_turu", "Doğru form", "Yaz stajında EK-1, dönem içi stajda EK-1A kullanılmış.", "BELGE", "OCR"),
-  k("okunaklilik", "Okunaklılık", "Tarama net, eğik ya da kesik değil.", "BELGE", "GORUNTU"),
-  k("bos_alan", "Boş alan yok", "Zorunlu alanların tümü doldurulmuş. Komisyon onay kutusu bu aşamada boş olabilir.", "BELGE", "OCR"),
-  k("firma_bilgisi", "Firma adı ve faaliyeti", "Yazılım ya da donanım alanında faaliyet gösteren bir firma.", "FIRMA", "YAPAY_ZEKA", false),
-  k("firma_iletisim", "Firma iletişimi", "Telefon ve e-posta geçerli biçimde.", "FIRMA", "KOD"),
-  k("sorumlu_muhendis", "Sorumlu mühendis", "En az bir bilgisayar, yazılım ya da ilgili alandan mühendis çalışıyor.", "FIRMA", "KOD"),
-  k("yetkili", "Firma yetkilisi", "Yetkilinin adı, unvanı, telefonu ve e-postası yazılmış.", "FIRMA", "KOD"),
-  k("basvuru_donemi", "Başvuru dönemi", "Başvuru ilan edilen tarihler içinde yapılmış.", "TARIH", "KOD"),
-  k("onceden_basvuru", "Yeterince önce başvuru", "Başvuru ile staj başlangıcı arasında gereken süre var.", "TARIH", "KOD"),
-  k("baslangic_gunu", "Başlangıç günü", "Staj pazartesi başlıyor.", "TARIH", "KOD", false),
-  k("isgunu", "İşgünü sayısı", "Tatiller çıkarıldığında gün sayısı eksik değil; belgedeki tarihler başvuruyla aynı.", "TARIH", "OCR"),
-  k("takvim", "Sınav ve ders takvimi", "Staj günleri sınavlarla çakışmıyor; dönem içinde haftalık gün sayısı yeterli.", "TARIH", "KOD"),
-  k("onceki_staj", "Önceki stajlar", "Aynı staj daha önce kabul edilmemiş ve tarihler diğer stajla çakışmıyor.", "TARIH", "KOD"),
-  k("ogrenci_imza", "Öğrenci imzası ve tarihi", "Öğrencinin imza yeri dolu ve yanında tarih var.", "ONAY", "GORUNTU"),
-  k("firma_imza", "Firma yetkilisinin imzası", "İmza alanında ıslak imza var.", "ONAY", "GORUNTU"),
-  k("firma_kase", "Firma kaşesi", "İmza alanında ıslak kaşe var.", "ONAY", "GORUNTU"),
-  k("yapistirma", "Yapıştırma şüphesi", "İmza ya da kaşe sonradan görüntü olarak eklenmiş gibi duruyorsa işaretlenir. Kararı komisyon verir.", "ONAY", "GORUNTU", false),
-  k("ucret_yurtdisi", "Ücret ve yurtdışı beyanı", "Ücretli stajda EK-2 ve EK-3'ün firma sütunları dolu; yurtdışı beyanı tutarlı.", "ONAY", "KOD"),
+  k(0, "belge_turu", "Belge türü", "Yaz stajında EK-1, dönem içi stajda EK-1A yüklenmiş; formun numarası, başlığı ve sağ üst köşesi birbirini tutuyor.", "BELGE", "OCR"),
+  k(1, "ogrenci_no", "Öğrenci numarası", "12 hane, YYYY13709NNN düzeninde; giriş yılı 2015 ile bu yıl arasında. Belgedeki numara kayıtla aynı.", "OGRENCI", "OCR"),
+  k(2, "ad_soyad", "Ad soyad", "Ad ve soyad yalnızca harflerden oluşuyor, belgedeki yazı kayıtla eşleşiyor.", "OGRENCI", "OCR"),
+  k(3, "tc", "TC kimlik numarası", "11 hane, sağlama basamakları doğru ve kayıtla aynı. 99 ile başlıyorsa uyruk da yazılmış.", "OGRENCI", "OCR"),
+  k(4, "iletisim", "E-posta ve telefon", "Öğrencinin e-posta adresi ve cep telefonu geçerli biçimde.", "OGRENCI", "KOD"),
+  k(5, "firma_adi", "Firma adı", "Firma adı yazılmış ve belgede okunuyor.", "FIRMA", "OCR"),
+  k(6, "faaliyet", "Faaliyet alanı", "Faaliyet alanı yazılmış. İçeriğine bu maddede bakılmaz.", "FIRMA", "OCR"),
+  k(7, "firma_telefon", "Firma telefonu", "Sabit hat, cep, 850'li ya da 444'lü numara. Kısa ve dahili numara olmaz.", "FIRMA", "OCR"),
+  k(8, "firma_eposta", "Firma e-postası", "Adres geçerli biçimde.", "FIRMA", "OCR"),
+  k(9, "calisan", "Çalışan sayısı", "Sıfırdan büyük bir sayı yazılmış.", "FIRMA", "KOD"),
+  k(10, "muhendis", "Mühendis sayısı ve alanı", "Sıfırdan büyük bir sayı ve mühendislerin alanı yazılmış.", "FIRMA", "KOD"),
+  k(11, "yurtdisi", "Yurt dışı stajı bilgisi", "Alan E ya da H olarak dolu. Forma sistem yazar.", "FIRMA", "KOD"),
+  k(12, "staj_tarihleri", "Başlama ve bitiş tarihi", "İki tarih de yazılmış, başlama bitişten önce; belgedeki tarihler başvuruyla aynı.", "FIRMA", "OCR"),
+  k(13, "cumartesi", "Cumartesi çalışma bilgisi", "Alan E ya da H olarak dolu. Forma sistem yazar.", "FIRMA", "KOD"),
+  k(14, "ucret", "Ücret bilgisi", "Alan E ya da H olarak dolu; ücretli stajda EK-2 bilgileri tutarlı.", "FIRMA", "KOD"),
+  k(15, "yetkili_ad", "Yetkilinin adı soyadı", "Yalnızca harflerden oluşuyor. Unvan ve noktalı kısaltma olabilir.", "YETKILI", "OCR"),
+  k(16, "yetkili_unvan", "Yetkilinin görev unvanı", "Görev unvanı yazılmış.", "YETKILI", "OCR"),
+  k(17, "yetkili_eposta", "Yetkilinin e-postası", "Adres geçerli biçimde.", "YETKILI", "OCR"),
+  k(18, "yetkili_telefon", "Yetkilinin telefonu", "Numara geçerli biçimde. Firma telefonu yazılıysa dahili numara da olur.", "YETKILI", "OCR"),
+  k(19, "firma_kase", "Kaşe", "İmza/Kaşe kutusunda ıslak kaşe var, resim olarak yapıştırılmamış.", "YETKILI", "GORUNTU"),
+  k(20, "firma_imza", "Yetkilinin imzası", "İmza/Kaşe kutusunda ıslak imza var, resim olarak yapıştırılmamış.", "YETKILI", "GORUNTU"),
+  k(21, "onay_tarihi", "Onay tarihi ve teslim", "Öğrenci onayında tarih var ve yükleme gününden sonra değil; başvuru staj başlangıcından yeterince önce yapılmış.", "ONAY", "OCR"),
+  k(22, "ogrenci_imza", "Öğrenci imzası", "Öğrencinin onayı kutusunda ıslak imza var, resim olarak yapıştırılmamış.", "ONAY", "GORUNTU"),
+  k(25, "form_basligi", "Form başlık kutusu", "Başlık kutusu, formun geçerli bir sürümünün değerlerini taşıyor; elle değiştirilmemiş.", "BELGE", "OCR"),
+  k(26, "tarih_uygunlugu", "Staj tarihlerinin uygunluğu", "Tatiller çıkarıldığında işgünü sayısı tam. Yaz stajı bahar bütünlemesinden sonra başlıyor, güz dönemi başlamadan bitiyor.", "TARIH", "KOD"),
+  k(101, "dogum_tarihi", "Doğum tarihi", "Belgedeki doğum tarihi kayıtla aynı.", "EK", "OCR"),
+  k(102, "okunaklilik", "Okunaklılık", "Tarama net, eğik ya da kesik değil.", "EK", "GORUNTU"),
+  k(103, "firma_alani", "Firmanın alanı", "Firma yazılım, donanım ya da bilişim alanında çalışıyor.", "EK", "YAPAY_ZEKA", false),
+  k(104, "basvuru_donemi", "Başvuru dönemi", "Başvuru ilan edilen tarihler içinde yapılmış.", "EK", "KOD"),
+  k(105, "baslangic_gunu", "Başlangıç günü", "Staj pazartesi başlıyor.", "EK", "KOD", false),
+  k(106, "onceki_staj", "Önceki stajlar", "Tarihler öğrencinin diğer stajıyla çakışmıyor.", "EK", "KOD"),
+  k(107, "yurtdisi_sgk", "Yurt dışı stajında SGK", "Yurt dışı stajında SGK girişini öğrenci kendisi yaptırır; komisyona hatırlatılır.", "EK", "KOD", false),
 ];
 
 export const sablonVerileri: Omit<Prisma.BelgeSablonuCreateManyInput, "sira">[] = [

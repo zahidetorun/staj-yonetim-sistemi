@@ -8,7 +8,7 @@ const sablon = (ad: string) => new Uint8Array(readFileSync(`sablonlar/${ad}`));
 const metin = (b: Uint8Array, yol = "word/document.xml") => strFromU8(unzipSync(b)[yol]).replace(/<[^>]+>/g, "|").replace(/\|+/g, "|");
 export const ornekVeri: BasvuruVerisi = {
   tur: "STAJ_II", donem: "DONEM_ICI", baslangic: "2027-02-08", cumartesiDahil: false, haftaGunleri: [1, 2, 3], yurtdisi: false,
-  ogrenci: { ad: "Öykü", soyad: "Öğrenci", ogrenciNo: "209913001", tc: "10000000146", dogumTarihi: "2004-01-15", telefon: "0500 000 00 01", eposta: "ogrenci@ornek.test" },
+  ogrenci: { ad: "Öykü", soyad: "Öğrenci", ogrenciNo: "202313709901", tc: "10000000146", dogumTarihi: "2004-01-15", telefon: "0500 000 00 01", eposta: "ogrenci@ornek.test" },
   firma: {
     ad: "Örnek & Deneme <Yazılım> Sanayi ve Ticaret Anonim Şirketi", faaliyetAlani: "Web yazılımı", telefon: "0266 000 00 00", faks: null, eposta: "bilgi@ornek.test",
     adres: "Örnek Mah. Deneme Cad. No: 1 Altıeylül / Balıkesir", calisanSayisi: 34, muhendisSayisi: 12, muhendisAlani: "Bilgisayar", kamuKurumu: false,

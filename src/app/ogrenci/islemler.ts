@@ -17,16 +17,18 @@ import { kaydet } from "@/lib/kayit";
 import { ibanGecerli, ibanSade } from "@/lib/kimlik";
 import { rolGerekli } from "@/lib/oturum";
 import { sifrele } from "@/lib/sifreleme";
+import { cepGecerli, dahiliGecerli, telefonGecerli, yetkiliAdiGecerli } from "@/lib/bicim";
 import { bugun, dbTarihi, gunGecerli } from "@/lib/tarih";
 
 // Taslak yarım kaydedilebilir: boş alan null olur, dolu alan geçerli olmak zorundadır.
 const bosIse = <T extends z.ZodType>(s: T) =>
   z.preprocess((v) => (typeof v === "string" && v.trim() !== "" ? v.trim() : null), s.nullable());
 const metin = (ad: string, en: number) => bosIse(z.string().max(en, `${ad} en çok ${en} karakter olabilir.`));
-const telefon = (ad: string) =>
-  bosIse(z.string().max(30).regex(/^[\d+()\s/-]+$/, `${ad} yalnızca rakamlardan oluşmalı.`).refine((t) => /^\d{10,15}$/.test(t.replace(/\D/g, "")), `${ad} eksik ya da fazla haneli. Alan koduyla yaz.`));
+const telefon = (ad: string, gecerli: (t: string) => boolean, ipucu: string) =>
+  bosIse(z.string().max(50).regex(/^[\d+()\s/,;.-]+$/, `${ad} yalnızca rakamlardan oluşmalı.`).refine(gecerli, `${ad} geçerli değil. ${ipucu}`));
+const HAT = "Alan koduyla yaz; 850'li ve 444'lü numaralar da olur.";
 const eposta = (ad: string) => bosIse(z.email(`${ad} geçerli bir adres değil.`).max(120));
-const sayi = (ad: string) => bosIse(z.string().regex(/^\d{1,6}$/, `${ad} bir tam sayı olmalı.`).transform(Number));
+const sayi = (ad: string) => bosIse(z.string().regex(/^\d{1,6}$/, `${ad} bir tam sayı olmalı.`).transform(Number).refine((n) => n > 0, `${ad} sıfırdan büyük olmalı.`));
 const tarih = bosIse(z.string().refine((g) => gunGecerli(g) && g >= "1950-01-01" && g <= "2099-12-31", "Geçerli bir tarih seç."));
 const secim = z.preprocess((v) => v === "on", z.boolean());
 
@@ -37,22 +39,22 @@ const basvuruSemasi = z.object({
   cumartesi: secim,
   haftaGunleri: z.array(z.coerce.number().int().min(1).max(6)).max(6).transform((g) => [...new Set(g)].sort()),
   yurtdisi: secim,
-  telefon: telefon("Telefonun"),
+  telefon: telefon("Telefonun", cepGecerli, "5 ile başlayan cep telefonunu yaz."),
   dogumTarihi: tarih,
   firmaAd: metin("Firma adı", 150),
   faaliyetAlani: metin("Faaliyet alanı", 120),
   adres: metin("Firma adresi", 250),
-  firmaTelefon: telefon("Firma telefonu"),
-  faks: telefon("Faks"),
+  firmaTelefon: telefon("Firma telefonu", telefonGecerli, HAT),
+  faks: telefon("Faks", telefonGecerli, HAT),
   firmaEposta: eposta("Firma e-postası"),
   calisanSayisi: sayi("Çalışan sayısı"),
   muhendisSayisi: sayi("Mühendis sayısı"),
   muhendisAlani: metin("Mühendislerin alanı", 100),
   kamuKurumu: secim,
-  yetkiliAdSoyad: metin("Yetkilinin adı", 120),
+  yetkiliAdSoyad: bosIse(z.string().max(120, "Yetkilinin adı en çok 120 karakter olabilir.").refine(yetkiliAdiGecerli, "Yetkilinin adını ve soyadını yalnızca harflerle yaz.")),
   yetkiliUnvan: metin("Yetkilinin görevi", 100),
   yetkiliEposta: eposta("Yetkilinin e-postası"),
-  yetkiliTelefon: telefon("Yetkilinin telefonu"),
+  yetkiliTelefon: telefon("Yetkilinin telefonu", (t) => telefonGecerli(t) || dahiliGecerli(t), "Alan koduyla ya da dahili numara olarak yaz."),
   ucretli: secim,
   devletKatkisi: secim,
   ucretTutari: bosIse(
