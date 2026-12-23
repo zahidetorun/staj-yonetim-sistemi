@@ -9,7 +9,7 @@ export const metadata: Metadata = {
   appleWebApp: { capable: true, title: "Stajım", statusBarStyle: "default" },
   icons: { icon: "/simgeler/simge-192.png", apple: "/simgeler/simge-maske.png" },
 };
-export const viewport: Viewport = { themeColor: "#0b1424" };
+export const viewport: Viewport = { themeColor: "#27448f" };
 
 export default function KokDuzen({ children }: { children: React.ReactNode }) {
   return (

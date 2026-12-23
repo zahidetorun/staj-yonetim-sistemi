@@ -18,11 +18,11 @@ export function StajIlerlemesi({ tur, durum, biten, toplam, ornek }: Ilerleme) {
     : durak < 3 ? <>{toplam} gün.<br /><span className="text-lacivert">{DURUMLAR[durum].ad}.</span></>
     : <>{toplam} gün<br /><span className="text-lacivert">tamam.</span></>;
   return (
-    <div className="relative z-10 w-full rounded-2xl bg-zemin/70 p-5 ring-1 ring-cizgi sm:p-6">
+    <div className="sayfa p-5 sm:p-6">
       <p className="flex items-center gap-2 text-sm text-soluk">
         <i aria-hidden className="nabiz size-2 rounded-full bg-lacivert" />{TUR_ADI[tur]}{ornek && " (örnek)"}
       </p>
-      <p className="buyuk-baslik mt-3 text-3xl sm:text-4xl">{baslik}</p>
+      <p className="buyuk-baslik mt-2 text-2xl sm:text-3xl">{baslik}</p>
       <div className="mt-5 h-3 overflow-hidden rounded-full bg-buz" role="progressbar" aria-label="Tamamlanan işgünü" aria-valuemin={0} aria-valuemax={toplam} aria-valuenow={biten}>
         <div className="dolan h-full rounded-full bg-lacivert" style={{ width: `${oran * 100}%` }} />
       </div>

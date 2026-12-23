@@ -4,7 +4,7 @@ import { Planlayici } from "@/components/planlayici";
 import { Adimlar, Formlar } from "@/components/rehber";
 import { GeriSayim } from "@/components/geri-sayim";
 import { StajIlerlemesi } from "@/components/ilerleme";
-import { Logo } from "@/components/resim";
+import { KarsilamaCizimi, Logo } from "@/components/resim";
 import { Sohbet } from "@/components/sohbet";
 import { ayarlar, stajKurallari, takvimOku } from "@/lib/ayarlar";
 import { db } from "@/lib/db";
@@ -39,12 +39,12 @@ export default async function AnaSayfa() {
 
   return (
     <div className="levha p-3 sm:p-5">
-      <header className="mx-auto mb-6 flex max-w-6xl flex-wrap items-center justify-between gap-x-8 gap-y-3 rounded-full py-2 pr-2 pl-3 ring-1 ring-cizgi sm:pl-4">
+      <header className="mx-auto mb-6 flex max-w-6xl items-center justify-between gap-3 rounded-full py-2 pr-2 pl-3 ring-1 ring-cizgi sm:pl-4">
         <Link href="/" className="flex items-center gap-3 rounded-full">
           <Logo boy={44} alt="Balıkesir Üniversitesi logosu" />
           <span className="leading-tight"><span className="block font-semibold">BAÜN Staj</span><span className="text-xs text-soluk">Bilgisayar Mühendisliği</span></span>
         </Link>
-        <nav aria-label="Ana menü" className="flex flex-wrap items-center gap-x-6 gap-y-2 font-medium">
+        <nav aria-label="Ana menü" className="flex shrink-0 items-center gap-6 font-medium">
           <a className="hidden hover:text-lacivert sm:inline" href="#adimlar">Staj adımları</a>
           <a className="hidden hover:text-lacivert sm:inline" href="#formlar">Formlar</a>
           <Link href={k ? ROL_BILGISI[k.rol].yol : "/giris"} className="dugme dugme-ikincil">{k ? "Panelime git" : "Giriş yap"}</Link>
@@ -62,10 +62,11 @@ export default async function AnaSayfa() {
             </div>
             <GeriSayim hedef={acik ? `${kapanis}T23:59:59+03:00` : `${acilis}T00:00:00+03:00`} baslik={acik ? "Yaz başvurularının kapanmasına kalan süre" : "Yaz başvurularının açılmasına kalan süre"} />
             <dl className="grid w-full max-w-lg grid-cols-3 gap-4 pt-2">
-              {sayilar.map(([d, a]) => <div key={a}><dt className="sr-only">{a}</dt><dd className="font-baslik text-3xl font-bold">{d}</dd><dd className="text-sm text-soluk">{a}</dd></div>)}
+              {sayilar.map(([d, a]) => <div key={a}><dt className="sr-only">{a}</dt><dd className="text-3xl font-semibold">{d}</dd><dd className="text-sm text-soluk">{a}</dd></div>)}
             </dl>
           </div>
-          <div className="relative grid gap-4 rounded-[2rem] bg-[radial-gradient(70%_60%_at_50%_30%,rgb(92_225_230/0.16),transparent)] p-4 ring-1 ring-cizgi sm:p-6">
+          <div className="afis grid gap-4 p-4 sm:p-6">
+            <KarsilamaCizimi className="mx-auto hidden w-full max-w-xs sm:block" />
             <StajIlerlemesi ornek tur="STAJ_I" durum="STAJDA" biten={Math.round(kurallar.isgunu * 0.75)} toplam={kurallar.isgunu} />
             <p className="px-2 text-sm text-soluk">Giriş yaptığında burada kendi stajın görünür: kaçıncı gündesin, kaç gün kaldı, sıradaki adım ne.</p>
           </div>

@@ -21,7 +21,7 @@ export function GeriSayim({ hedef, baslik }: { hedef: string; baslik: string }) 
           const deger = kalan === null ? null : i === 0 ? Math.floor(kalan / sn) : Math.floor((kalan % BIRIMLER[i - 1][1]) / sn);
           return (
             <div key={ad} className="grid w-16 justify-items-center rounded-xl py-2 ring-1 ring-cizgi sm:w-[4.5rem]">
-              <span className="font-baslik text-2xl font-bold tabular-nums">{deger === null ? "--" : String(deger).padStart(2, "0")}</span>
+              <span className="text-2xl font-semibold tabular-nums">{deger === null ? "--" : String(deger).padStart(2, "0")}</span>
               <span className="text-xs text-soluk">{ad}</span>
             </div>
           );

@@ -53,7 +53,7 @@ export default async function Basvurular({ searchParams }: { searchParams: Promi
           {Object.entries(GORUNUMLER).map(([anahtar, g]) => (
             <Link
               key={anahtar} href={`/komisyon/basvurular?gorunum=${anahtar}`} aria-current={secili === anahtar ? "page" : undefined}
-              className="rounded-full bg-buz px-4 py-2 text-lacivert hover:bg-sis aria-[current]:bg-lacivert aria-[current]:font-semibold aria-[current]:text-gece"
+              className="rounded-full bg-buz px-4 py-2 text-lacivert hover:bg-sis aria-[current]:bg-lacivert aria-[current]:font-semibold aria-[current]:text-white"
             >
               {g.ad} ({say(g.durumlar)})
             </Link>

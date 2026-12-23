@@ -16,10 +16,10 @@ export function Menu({ ogeler }: { ogeler: MenuOgesi[] }) {
         <li key={o.yol} className="shrink-0">
           <Link
             href={o.yol} aria-current={o === etkin ? "page" : undefined}
-            className="flex items-center gap-3 rounded-xl px-3 py-2.5 whitespace-nowrap text-[#a9b7d4] hover:bg-white/8 hover:text-white focus-visible:outline-white aria-[current]:bg-lacivert aria-[current]:font-semibold aria-[current]:text-gece"
+            className="flex items-center gap-3 rounded-xl px-3 py-2.5 whitespace-nowrap text-[#c3cbe8] hover:bg-white/8 hover:text-white focus-visible:outline-white aria-[current]:bg-white/16 aria-[current]:font-semibold aria-[current]:text-white"
           >
             <Simge ad={o.simge} />{o.ad}
-            {!!o.sayi && <span className="ml-auto rounded-full bg-fosfor px-2 text-xs leading-5 font-semibold text-gece">{o.sayi}</span>}
+            {!!o.sayi && <span className="ml-auto rounded-full bg-fosfor px-2 text-xs leading-5 font-semibold text-[#111a3a]">{o.sayi}</span>}
           </Link>
         </li>
       ))}

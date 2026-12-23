@@ -39,9 +39,9 @@ export function Planlayici(p: PlanlayiciOzellikleri) {
       <div className="grid content-start gap-5 border-b border-cizgi p-5 sm:p-6 lg:border-r lg:border-b-0">
         <fieldset>
           <legend className="mb-1 font-semibold">Dönem</legend>
-          <div className="grid grid-cols-2 overflow-hidden rounded-full border border-[#34486c]">
+          <div className="grid grid-cols-2 overflow-hidden rounded-full border border-[#8490b3]">
             {(["YAZ", "DONEM_ICI"] as const).map((d) => (
-              <label key={d} className="cursor-pointer p-2.5 text-center has-checked:bg-lacivert has-checked:text-gece has-focus-visible:outline-3 has-focus-visible:outline-murekkep-acik">
+              <label key={d} className="cursor-pointer p-2.5 text-center has-checked:bg-lacivert has-checked:text-white has-focus-visible:outline-3 has-focus-visible:outline-murekkep-acik">
                 <input type="radio" name="donem" value={d} className="sr-only" checked={donem === d} onChange={() => setDonem(d)} />
                 {d === "YAZ" ? "Yaz" : "Dönem içi"}
               </label>
@@ -134,7 +134,7 @@ function Takvim({ gunler }: { gunler: ReturnType<typeof stajPlanla>["gunler"] })
               {hafta.map((t, i) => {
                 const g = harita.get(t);
                 const zemin =
-                  g?.durum === "staj" ? (g.sinav ? "bg-fosfor text-gece" : "bg-buz") : g?.durum === "tatil" ? "bg-kart text-kase" : "bg-kart text-soluk";
+                  g?.durum === "staj" ? (g.sinav ? "bg-fosfor" : "bg-buz") : g?.durum === "tatil" ? "bg-kart text-kase" : "bg-kart text-soluk";
                 return (
                   <td key={t} className={`h-13 border border-cizgi p-1.5 align-top sm:h-16 ${zemin}`} title={g?.ad ?? g?.sinav}>
                     <span className="block text-xs whitespace-nowrap">

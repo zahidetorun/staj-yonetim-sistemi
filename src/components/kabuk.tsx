@@ -6,7 +6,7 @@ import { ROL_BILGISI, type Rol } from "@/lib/roller";
 import { bugun, uzunTarih } from "@/lib/tarih";
 import { Sohbet } from "./sohbet";
 import { Menu, type MenuOgesi } from "./menu";
-import { Halka, Logo } from "./resim";
+import { Amblem, KarsilamaCizimi } from "./resim";
 import { Simge } from "./simge";
 
 const MENULER: Record<Rol, MenuOgesi[]> = {
@@ -45,18 +45,18 @@ export async function Kabuk({ kullanici: k, children }: { kullanici: Kisi; child
     <div className="levha grid content-start gap-5 p-3 lg:grid-cols-[14.5rem_minmax(0,1fr)] lg:gap-8 lg:p-5">
       <aside className="yan-menu min-w-0 p-3 lg:sticky lg:top-5 lg:flex lg:h-[calc(100dvh-5rem)] lg:flex-col lg:overflow-y-auto lg:p-4">
         <Link href="/" className="mb-3 flex items-center gap-3 rounded-xl font-semibold focus-visible:outline-white lg:mt-3 lg:mb-8 lg:grid lg:justify-items-center lg:text-center">
-          <span className="lg:hidden"><Logo boy={40} /></span><span className="hidden lg:block"><Logo boy={76} /></span>
-          <span className="leading-tight">Staj Yönetim Sistemi<span className="block text-xs font-normal text-soluk">Balıkesir Üniversitesi</span></span>
+          <span className="lg:hidden"><Amblem boy={40} /></span><span className="hidden lg:block"><Amblem boy={72} /></span>
+          Staj Yönetim Sistemi
         </Link>
         <nav aria-label="Panel menüsü">
           <Menu ogeler={[...MENULER[k.rol], { ad: "Bildirimler", yol: "/bildirimler", simge: "zil", sayi: okunmamis }]} />
         </nav>
         <div className="mt-2 flex gap-1 lg:mt-auto lg:grid lg:pt-6">
-          <Link href="/sifre" className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-[#a9b7d4] hover:bg-white/8 hover:text-white focus-visible:outline-white"><Simge ad="kilit" />Şifre değiştir</Link>
-          <form action={cikisYap}><button className="flex w-full cursor-pointer items-center gap-3 rounded-xl px-3 py-2.5 text-[#a9b7d4] hover:bg-white/8 hover:text-white focus-visible:outline-white"><Simge ad="cikis" />Çıkış yap</button></form>
+          <Link href="/sifre" className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-[#c3cbe8] hover:bg-white/8 hover:text-white focus-visible:outline-white"><Simge ad="kilit" />Şifre değiştir</Link>
+          <form action={cikisYap}><button className="flex w-full cursor-pointer items-center gap-3 rounded-xl px-3 py-2.5 text-[#c3cbe8] hover:bg-white/8 hover:text-white focus-visible:outline-white"><Simge ad="cikis" />Çıkış yap</button></form>
         </div>
       </aside>
-      <div className="min-w-0 px-1 pb-8 lg:pt-1 lg:pr-3">
+      <div className={`min-w-0 px-1 lg:pt-1 lg:pr-3 ${k.rol === "OGRENCI" ? "pb-20" : "pb-8"}`}>
         <header className="mb-6 flex items-center justify-end gap-4">
           <div className="flex items-center gap-3">
             <Bas ad={k.ad} soyad={k.soyad} />
@@ -74,19 +74,19 @@ export async function Kabuk({ kullanici: k, children }: { kullanici: Kisi; child
 }
 
 export const Bas = ({ ad, soyad }: { ad: string; soyad: string }) => (
-  <span aria-hidden className="grid size-12 shrink-0 place-items-center rounded-full bg-lacivert font-semibold text-gece ring-3 ring-lacivert/30">{ad[0]}{soyad[0]}</span>
+  <span aria-hidden className="grid size-12 shrink-0 place-items-center rounded-full bg-linear-to-b from-lacivert-acik to-lacivert text-sm font-semibold text-white ring-3 ring-lacivert">{ad[0]}{soyad[0]}</span>
 );
 
 /** Panellerin üstündeki karşılama afişi */
-export function Afis({ ad, metin, sag }: { ad: string; metin: string; sag?: React.ReactNode }) {
+export function Afis({ ad, metin }: { ad: string; metin: string }) {
   return (
-    <section className={`afis mb-8 grid min-h-48 items-center gap-6 p-6 sm:p-9 ${sag ? "lg:grid-cols-[1fr_minmax(0,24rem)]" : "sm:grid-cols-[1fr_auto]"}`}>
+    <section className="afis mb-8 grid min-h-56 items-center gap-6 p-6 sm:grid-cols-[3fr_2fr] sm:p-9 xl:grid-cols-[minmax(0,1fr)_23.25rem]">
       <div className="giris-anim relative z-10">
         <p className="text-sm text-soluk">{uzunTarih(bugun())}</p>
-        <h1 className="buyuk-baslik mt-4 text-2xl text-white sm:text-4xl">Hoş geldin, <span className="text-lacivert">{ad}</span></h1>
+        <h1 className="mt-4 text-2xl sm:text-3xl">Hoş geldin, {ad}!</h1>
         <p className="mt-1 max-w-md text-soluk">{metin}</p>
       </div>
-      {sag ?? <Halka className="-my-6 hidden w-40 sm:grid xl:w-48" />}
+      <KarsilamaCizimi className="-my-9 hidden w-full sm:block" />
     </section>
   );
 }

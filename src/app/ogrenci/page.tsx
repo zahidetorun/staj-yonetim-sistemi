@@ -30,7 +30,7 @@ export default async function OgrenciPaneli() {
   const kabul = o.basvurular.filter((b) => b.durum === "KABUL").reduce((t, b) => t + (b.kabulEdilenGun ?? 0), 0);
   const suren = o.basvurular.filter((b) => b.durum !== "KABUL" && b.durum !== "RED").length;
   const duzeltme = o.basvurular.find((b) => b.durum === "DUZELTME_GEREKLI");
-  // Afişte sürmekte olan staj gösterilir; staj başlamışsa önce o.
+  // Süreç kartında sürmekte olan staj gösterilir; staj başlamışsa önce o.
   const etkin = o.basvurular.find((b) => b.durum === "STAJDA") ?? o.basvurular.find((b) => !["KABUL", "RED", "IPTAL"].includes(b.durum));
   let ilerleme: Ilerleme | null = null;
   if (etkin) {
@@ -42,7 +42,7 @@ export default async function OgrenciPaneli() {
 
   return (
     <Kabuk kullanici={k}>
-      <Afis ad={k.ad} metin={duzeltme ? `${TUR_ADI[duzeltme.tur]} başvurunda düzeltmen gereken bir şey var.` : "Başvurunu, belgelerini ve staj tarihlerini buradan takip et."} sag={ilerleme && <StajIlerlemesi {...ilerleme} />} />
+      <Afis ad={k.ad} metin={duzeltme ? `${TUR_ADI[duzeltme.tur]} başvurunda düzeltmen gereken bir şey var.` : "Başvurunu, belgelerini ve staj tarihlerini buradan takip et."} />
       <IkiSutun>
         <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-8">
           <section>
@@ -53,6 +53,12 @@ export default async function OgrenciPaneli() {
               <SayiKarti resim={<KartResmi tur="tarih" />} deger="Tarih seç" ad="Stajını planla" href="/ogrenci/planla" />
             </div>
           </section>
+          {ilerleme && (
+            <section>
+              <h2 className="mb-3 text-lg">Staj sürecim</h2>
+              <StajIlerlemesi {...ilerleme} />
+            </section>
+          )}
           <section>
             <h2 className="mb-3 text-lg">Stajlarım</h2>
             <div className="grid gap-4 md:grid-cols-2">
@@ -60,7 +66,7 @@ export default async function OgrenciPaneli() {
                 const b = o.basvurular.find((x) => x.tur === tur);
                 const acik = !!b && duzenlenebilir(b.durum);
                 return (
-                  <article key={tur} className={`grid content-between gap-5 rounded-2xl bg-sis p-5 ring-1 ring-cizgi sm:p-6 ${acik ? "ring-2! ring-lacivert!" : ""}`}>
+                  <article key={tur} className={`grid content-between gap-5 rounded-2xl bg-lila p-5 sm:p-6 ${acik ? "ring-3 ring-lacivert" : ""}`}>
                     <div>
                       <h3 className="text-xl text-lacivert">{TUR_ADI[tur]}</h3>
                       {b ? (

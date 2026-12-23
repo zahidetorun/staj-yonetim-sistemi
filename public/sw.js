@@ -1,5 +1,5 @@
 // Yalnızca çevrimdışı sayfası saklanır. Kişisel sayfalar ve belgeler cihazda önbelleğe alınmaz.
-const DEPO = "sys-1";
+const DEPO = "sys-2";
 const DOSYALAR = ["/cevrimdisi.html", "/simgeler/simge-192.png"];
 
 self.addEventListener("install", (e) => {
