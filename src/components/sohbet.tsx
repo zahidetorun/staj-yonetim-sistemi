@@ -8,28 +8,13 @@ import { Simge } from "./simge";
 type Ileti = { kim: "ben"; metin: string } | { kim: "bot"; yanit: SohbetYaniti; iletildi?: boolean };
 const ORNEKLER = ["Staj kaç gün?", "Hangi belgeler gerekli?", "SGK girişimi nasıl kontrol ederim?", "Vlog nasıl olmalı?"];
 
-/** Sağ altta açılan staj chatbotu */
-export function Sohbet({ girisli }: { girisli: boolean }) {
-  const [acik, setAcik] = useState(false);
+/** Soru sorma, öneriye dokunma ve komisyona iletme; sağ alttaki pencere ve soru cevap sayfası ortak kullanır. */
+function useSohbet() {
   const [iletiler, setIletiler] = useState<Ileti[]>([]);
   const [soru, setSoru] = useState("");
   const [bekliyor, setBekliyor] = useState(false);
   const [hata, setHata] = useState<string | null>(null);
   const alan = useRef<HTMLInputElement>(null);
-  const dugme = useRef<HTMLButtonElement>(null);
-  const son = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (!acik) return;
-    alan.current?.focus();
-    // Yanıt beklerken düğme kapanınca odak kaybolabilir; Esc bu yüzden belge düzeyinde dinlenir.
-    const tus = (e: KeyboardEvent) => { if (e.key === "Escape") { setAcik(false); dugme.current?.focus(); } };
-    document.addEventListener("keydown", tus);
-    return () => document.removeEventListener("keydown", tus);
-  }, [acik]);
-  useEffect(() => { son.current?.scrollIntoView({ block: "nearest" }); }, [iletiler, bekliyor]);
-
-  const kapat = () => { setAcik(false); dugme.current?.focus(); };
 
   async function istek<T>(yol: string, govde: object): Promise<T | null> {
     setHata(null);
@@ -60,6 +45,27 @@ export function Sohbet({ girisli }: { girisli: boolean }) {
   async function ilet(sira: number, soruId: string) {
     if (await istek("/api/sohbet/ilet", { soruId })) setIletiler((l) => l.map((x, i) => (i === sira && x.kim === "bot" ? { ...x, iletildi: true } : x)));
   }
+  return { iletiler, soru, setSoru, bekliyor, hata, alan, sor, ilet };
+}
+
+/** Sağ altta açılan staj chatbotu */
+export function Sohbet({ girisli }: { girisli: boolean }) {
+  const [acik, setAcik] = useState(false);
+  const { iletiler, soru, setSoru, bekliyor, hata, alan, sor, ilet } = useSohbet();
+  const dugme = useRef<HTMLButtonElement>(null);
+  const son = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!acik) return;
+    alan.current?.focus();
+    // Yanıt beklerken düğme kapanınca odak kaybolabilir; Esc bu yüzden belge düzeyinde dinlenir.
+    const tus = (e: KeyboardEvent) => { if (e.key === "Escape") { setAcik(false); dugme.current?.focus(); } };
+    document.addEventListener("keydown", tus);
+    return () => document.removeEventListener("keydown", tus);
+  }, [acik, alan]);
+  useEffect(() => { son.current?.scrollIntoView({ block: "nearest" }); }, [iletiler, bekliyor]);
+
+  const kapat = () => { setAcik(false); dugme.current?.focus(); };
 
   return (
     <div className="fixed right-4 bottom-4 z-40 sm:right-8 sm:bottom-8">
@@ -102,12 +108,34 @@ export function Sohbet({ girisli }: { girisli: boolean }) {
   );
 }
 
+/** Soru cevap sayfasındaki soru alanı; yanıtlar altında sıralanır. */
+export function SoruKutusu({ girisli }: { girisli: boolean }) {
+  const { iletiler, soru, setSoru, bekliyor, hata, alan, sor, ilet } = useSohbet();
+  return (
+    <div className="sayfa p-5">
+      <form className="flex flex-wrap gap-3" onSubmit={(e) => { e.preventDefault(); sor(soru); }}>
+        <input ref={alan} className="girdi min-w-0 grow basis-60" value={soru} onChange={(e) => setSoru(e.target.value)} maxLength={400} placeholder="Örneğin: Yaz stajına en geç ne zaman başvurabilirim?" aria-label="Sorun" autoComplete="off" />
+        <button className="dugme" disabled={bekliyor || !soru.trim()}>Sor</button>
+      </form>
+      <div aria-live="polite" className="grid gap-3 not-empty:mt-5">
+        {iletiler.map((m, i) =>
+          m.kim === "ben" ? <p key={i} className="font-semibold break-words">{m.metin}</p>
+            : <Yanit key={i} y={m.yanit} iletildi={!!m.iletildi} girisli={girisli} bekliyor={bekliyor} sor={sor} ilet={(id) => ilet(i, id)} />)}
+        {bekliyor && <p className="text-soluk">Bakıyorum; yapay zekâya sorulursa bir dakikayı bulabilir.</p>}
+        {hata && <p className="border-l-4 border-kase pl-3">{hata}</p>}
+      </div>
+    </div>
+  );
+}
+
 function Yanit({ y, iletildi, girisli, bekliyor, sor, ilet }: { y: SohbetYaniti; iletildi: boolean; girisli: boolean; bekliyor: boolean; sor: (m: string, a?: string) => void; ilet: (id: string) => void }) {
   const dis = y.baglanti?.yol.startsWith("http");
   return (
     <div className="mr-4 justify-self-start rounded-2xl rounded-bl-sm bg-kart px-4 py-3 ring-1 ring-cizgi">
+      {y.oncedenSoruldu && <p className="ipucu">Daha önce soruldu, böyle cevaplandı:</p>}
       {y.baslik && <p className="font-semibold text-lacivert">{y.baslik}</p>}
       <p className="break-words whitespace-pre-line">{y.metin}</p>
+      {y.yapayZeka && <p className="mt-2 border-l-4 border-fosfor pl-3 text-sm">Bu yanıtı yapay zekâ, staj belgelerinden derledi. Komisyon kontrol edecek ve gerekirse değiştirecek.</p>}
       {y.baglanti && <p className="mt-2">{dis ? <a className="bag font-semibold text-lacivert" href={y.baglanti.yol} target="_blank" rel="noopener">{y.baglanti.ad}</a> : <Link className="bag font-semibold text-lacivert" href={y.baglanti.yol}>{y.baglanti.ad}</Link>}</p>}
       {y.kaynak && <p className="ipucu mt-2">Kaynak: {y.kaynak}</p>}
       {y.oneriler.length > 0 && (

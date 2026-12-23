@@ -3,11 +3,12 @@ import { createHash } from "node:crypto";
 import { z } from "zod";
 import { ayarlar, stajKurallari } from "../ayarlar";
 import { db } from "../db";
+import { dilModeliVar } from "../denetim/dil-modeli";
 import { bilgiTabani, type Bilgi } from "./bilgi";
 import { birlesikPuan, ESIK, SozcukDizini, YEREL_MODEL, yerelVektor } from "./metin";
 
 /** GOMME_MODELI verilirse (örneğin Ollama'da bge-m3) anlam tabanlı gömme, verilmezse yerel vektör kullanılır. */
-const gommeModeli = () => (process.env.LLM_ADRESI && process.env.GOMME_MODELI) || null;
+const gommeModeli = () => (dilModeliVar() && process.env.GOMME_MODELI) || null;
 
 async function gom(metinler: string[], sureMs: number): Promise<number[][]> {
   const model = gommeModeli();
@@ -25,7 +26,7 @@ const vektorYaz = (v: number[]) => `[${v.map((x) => (Math.abs(x) < 1e-6 ? 0 : Nu
 /** Bellekteki kopya, anlam modeli kapalıyken de arama yapılabilmesi içindir. */
 const kuresel = globalThis as unknown as { sozcukDizini?: SozcukDizini; yerelDizin?: { anahtar: string; vektorler: number[][] }[]; eksikEsitleme?: boolean; sonDeneme?: number };
 
-const SSS_ONEKI = "sss:";
+export const SSS_ONEKI = "sss:";
 
 /** Bilgi maddelerini ayarlardan ve yayındaki SSS'den yeniden üretir; yalnızca değişenleri vektörler. */
 export async function bilgiyiEsitle() {

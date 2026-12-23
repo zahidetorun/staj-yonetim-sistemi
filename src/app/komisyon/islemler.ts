@@ -2,23 +2,26 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { ayarlar } from "@/lib/ayarlar";
+import { ayarlar, stajKurallari, takvimOku } from "@/lib/ayarlar";
+import { KAPSAMLAR, type Kapsam } from "@/lib/basvuru";
+import { basvuruOku, veriyeCevir } from "@/lib/basvuru-kaydi";
 import { bildir, roleBildir } from "@/lib/bildirim";
 import { db } from "@/lib/db";
-import { TUR_ADI } from "@/lib/durum";
+import { ONAY_SONRASI, TALEP_ADI, talepEdilebilir, TUR_ADI } from "@/lib/durum";
 import type { FormDurumu } from "@/lib/form";
 import { ek3Uret, gonderilebilirler } from "@/lib/gonderim";
+import { gerekceIster, stajPlanla } from "@/lib/isgunu";
 import { kaydet } from "@/lib/kayit";
 import { rolGerekli } from "@/lib/oturum";
 import { postaGonder } from "@/lib/posta";
-import { bugun, uzunTarih } from "@/lib/tarih";
+import { bugun, dbTarihi, gunden, uzunTarih } from "@/lib/tarih";
 
 const EN_FAZLA_SECIM = 50;
 const idListesi = (veri: FormData) => z.array(z.uuid()).min(1, "Önce listeden öğrenci seç.").max(EN_FAZLA_SECIM, `Bir kerede en çok ${EN_FAZLA_SECIM} öğrenci seçebilirsin.`).safeParse([...new Set(veri.getAll("id"))]);
 
 const KARARLAR = {
   onayla: { durum: "ONAYLANDI", islem: "Başvuru onaylandı", baslik: "Başvurun onaylandı", metin: "SGK girişin yapılınca haber vereceğiz. Giriş tamamlanmadan staja başlama." },
-  duzeltme: { durum: "DUZELTME_GEREKLI", islem: "Düzeltme istendi", baslik: "Komisyon düzeltme istedi", metin: "Komisyonun notunu oku, düzeltip yeniden gönder." },
+  duzeltme: { durum: "DUZELTME_GEREKLI", islem: "Düzeltme istendi", baslik: "Komisyon düzeltme istedi", metin: "Komisyonun notunu oku, istediği bölümü düzeltip yeniden gönder." },
   reddet: { durum: "RED", islem: "Başvuru reddedildi", baslik: "Başvurun reddedildi", metin: "Komisyonun notunu oku. Yeni bir başvuru yapabilirsin." },
 } as const;
 
@@ -28,11 +31,13 @@ export async function kararVer(id: string, _: FormDurumu, veri: FormData): Promi
     .safeParse({ karar: veri.get("karar"), not: veri.get("not") ?? "" });
   if (!s.success) return { hata: s.error.issues[0].message };
   const { karar, not } = s.data;
+  const kapsam = karar === "duzeltme" ? veri.getAll("kapsam").filter((x): x is Kapsam => typeof x === "string" && Object.hasOwn(KAPSAMLAR, x)) : [];
+  if (karar === "duzeltme" && !kapsam.length) return { hata: "Öğrencinin hangi bölümü düzelteceğini seç." };
   if (karar !== "onayla" && not.length < 5) return { hata: "Öğrencinin ne yapacağını bilmesi için bir not yaz." };
   const d = KARARLAR[karar];
   const oldu = await db.$transaction(async (tx) => {
     // Koşullu güncelleme: iki üye aynı anda karar verirse yalnızca ilki geçer.
-    const { count } = await tx.stajBasvurusu.updateMany({ where: { id, durum: "KOMISYONDA" }, data: { durum: d.durum, komisyonNotu: not || null } });
+    const { count } = await tx.stajBasvurusu.updateMany({ where: { id, durum: "KOMISYONDA", incelemeBasladi: { not: null } }, data: { durum: d.durum, komisyonNotu: not || null, duzeltmeKapsami: kapsam } });
     if (!count) return false;
     const b = await tx.stajBasvurusu.findUniqueOrThrow({ where: { id }, select: { ogrenciId: true, tur: true, yurtdisi: true } });
     await tx.durumGecmisi.create({ data: { basvuruId: id, onceki: "KOMISYONDA", yeni: d.durum, yapanId: k.id, aciklama: not || null } });
@@ -40,10 +45,127 @@ export async function kararVer(id: string, _: FormDurumu, veri: FormData): Promi
     await bildir(tx, b.ogrenciId, { baslik: d.baslik, metin: `${TUR_ADI[b.tur]}: ${metin}`, baglanti: `/ogrenci/basvuru/${id}` });
     return true;
   });
-  if (!oldu) return { hata: "Bu başvuru için başka bir üye karar vermiş. Sayfayı yenile." };
+  if (!oldu) return { hata: "Bu başvuru incelemeye alınmamış ya da başka bir üye karar vermiş. Sayfayı yenile." };
   await kaydet(k.id, d.islem, id);
   revalidatePath("/komisyon", "layout");
   return { tamam: `${d.islem}.` };
+}
+
+/** Başvuruyu kilitler: bu andan sonra öğrenci geri çekemez, belge değiştiremez. */
+export async function incelemeyeAl(id: string, _: FormDurumu): Promise<FormDurumu> {
+  const k = await rolGerekli("KOMISYON");
+  const oldu = await db.$transaction(async (tx) => {
+    const { count } = await tx.stajBasvurusu.updateMany({ where: { id, durum: "KOMISYONDA", incelemeBasladi: null }, data: { incelemeBasladi: new Date(), inceleyenId: k.id } });
+    if (!count) return false;
+    const b = await tx.stajBasvurusu.findUniqueOrThrow({ where: { id }, select: { ogrenciId: true, tur: true } });
+    await tx.durumGecmisi.create({ data: { basvuruId: id, onceki: "KOMISYONDA", yeni: "KOMISYONDA", yapanId: k.id, aciklama: "İncelemeye alındı" } });
+    await bildir(tx, b.ogrenciId, { baslik: "Başvurunuz incelemeye alındı", metin: `${TUR_ADI[b.tur]}: karar çıkana kadar başvuruyu geri çekemez ve değiştiremezsin.`, baglanti: `/ogrenci/basvuru/${id}` });
+    return true;
+  });
+  if (!oldu) return { hata: "Öğrenci başvuruyu geri çekmiş ya da başka bir üye incelemeye almış. Sayfayı yenile." };
+  await kaydet(k.id, "Başvuru incelemeye alındı", id);
+  revalidatePath("/komisyon", "layout");
+  return { tamam: "İncelemeye alındı." };
+}
+
+/** Süre kuralını tek başvuruda esnetir. Öğrenciye bildirilmez; kimin yaptığı erişim kaydına yazılır. */
+export async function sureEsnet(id: string, esnet: boolean, _: FormDurumu): Promise<FormDurumu> {
+  const k = await rolGerekli("KOMISYON");
+  const { count } = await db.stajBasvurusu.updateMany({ where: { id, sureEsnetildi: esnet ? null : { not: null } }, data: { sureEsnetildi: esnet ? new Date() : null } });
+  if (!count) return { hata: "Bu başvurunun durumu değişmiş. Sayfayı yenile." };
+  await kaydet(k.id, esnet ? "Başvuru süresi esnetildi" : "Süre esnetmesi geri alındı", id);
+  revalidatePath("/komisyon", "layout");
+  return { tamam: esnet ? "Süre bu başvuru için esnetildi. Öğrenciye bilgi gitmez." : "Esnetme geri alındı." };
+}
+
+/** Dönem kapandığı için gönderemeyen öğrencinin taslağını, numarasından bulup açar. */
+export async function numarayaSureEsnet(_: FormDurumu, veri: FormData): Promise<FormDurumu> {
+  const k = await rolGerekli("KOMISYON");
+  const no = String(veri.get("ogrenciNo") ?? "").trim();
+  if (!/^\d{12}$/.test(no)) return { hata: "12 haneli öğrenci numarasını yaz." };
+  const liste = await db.stajBasvurusu.findMany({ where: { ogrenci: { ogrenciNo: no }, durum: { in: ["TASLAK", "DUZELTME_GEREKLI"] }, sureEsnetildi: null }, select: { id: true } });
+  if (!liste.length) return { hata: "Bu numaranın bekleyen bir taslağı yok. Öğrenci önce başvurusunu taslak olarak kaydetmeli." };
+  await db.stajBasvurusu.updateMany({ where: { id: { in: liste.map((b) => b.id) } }, data: { sureEsnetildi: new Date() } });
+  for (const b of liste) await kaydet(k.id, "Başvuru süresi esnetildi", b.id);
+  return { tamam: `${liste.length} taslak için süre esnetildi. Öğrenciye bilgi gitmez; başvurusunu gönderebilir.` };
+}
+
+/** Islak imzalı ve kaşeli Staj Başvuru Belgesi elden alınınca işaretlenir. */
+export async function belgeTeslimIsaretle(id: string, alindi: boolean, _: FormDurumu): Promise<FormDurumu> {
+  const k = await rolGerekli("KOMISYON");
+  const { count } = await db.stajBasvurusu.updateMany({ where: { id, durum: { in: [...ONAY_SONRASI] }, belgeTeslimAlindi: alindi ? null : { not: null } }, data: { belgeTeslimAlindi: alindi ? dbTarihi(bugun()) : null } });
+  if (!count) return { hata: "Bu başvurunun durumu değişmiş. Sayfayı yenile." };
+  await kaydet(k.id, alindi ? "Başvuru belgesi elden alındı" : "Başvuru belgesi teslim işareti geri alındı", id);
+  revalidatePath("/komisyon", "layout");
+  return { tamam: alindi ? "Teslim alındı olarak işaretlendi." : "İşaret geri alındı." };
+}
+
+/** Onay sonrası iptal ya da tarih değişikliği isteğine karar verir. */
+export async function talepKarari(talepId: number, _: FormDurumu, veri: FormData): Promise<FormDurumu> {
+  const k = await rolGerekli("KOMISYON");
+  const s = z.object({ karar: z.enum(["kabul", "ret"], "Kararını seç."), yanit: z.string().trim().max(1000, "Not en çok 1000 karakter olabilir.") }).safeParse({ karar: veri.get("karar"), yanit: veri.get("yanit") ?? "" });
+  if (!s.success) return { hata: s.error.issues[0].message };
+  const { karar, yanit } = s.data;
+  if (karar === "ret" && yanit.length < 5) return { hata: "Öğrencinin nedenini bilmesi için bir not yaz." };
+  const [kurallar, takvim, ayar] = await Promise.all([stajKurallari(), takvimOku(), ayarlar()]);
+
+  const sonuc = await db.$transaction(async (tx) => {
+    const t = await tx.degisiklikTalebi.findUnique({ where: { id: talepId } });
+    const b = t && (await basvuruOku(t.basvuruId, undefined, tx));
+    if (!t || !b || t.durum !== "BEKLIYOR") return { hata: "Bu istek için karar verilmiş. Sayfayı yenile." };
+    if (karar === "kabul" && !talepEdilebilir(t.tur, b.durum)) return { hata: "Başvurunun durumu değişmiş; bu istek artık kabul edilemez." };
+    const v = veriyeCevir(b);
+    const yeni = t.yeniBaslangic && gunden(t.yeniBaslangic);
+    const yeniBitis = yeni && yeni > bugun()
+      ? stajPlanla({ baslangic: yeni, donem: v.donem, cumartesi: v.cumartesiDahil, haftaGunleri: v.haftaGunleri, takvim, kurallar, bugun: bugun(), gunSayisi: v.gunSayisi }).bitis : null;
+    if (karar === "kabul" && t.tur === "TARIH" && !yeniBitis) return { hata: "İstenen tarih artık uygun değil. İsteği reddedip öğrenciden yeni tarih iste." };
+    const { count } = await tx.degisiklikTalebi.updateMany({ where: { id: t.id, durum: "BEKLIYOR" }, data: { durum: karar === "kabul" ? "KABUL" : "RED", yanit: yanit || null, kararVerenId: k.id, kararZamani: new Date() } });
+    if (!count) return { hata: "Bu istek için karar verilmiş. Sayfayı yenile." };
+    const ogrenci = `${b.ogrenci.kullanici.ad} ${b.ogrenci.kullanici.soyad}`;
+    const eski = `${b.baslangic ? uzunTarih(gunden(b.baslangic)) : "?"} - ${b.bitis ? uzunTarih(gunden(b.bitis)) : "?"}`;
+    const adres = `/ogrenci/basvuru/${b.id}`;
+    if (karar === "ret") {
+      await bildir(tx, b.ogrenciId, { baslik: `${TALEP_ADI[t.tur]} isteğin reddedildi`, metin: `${TUR_ADI[b.tur]}: ${yanit}`, baglanti: adres });
+      return { id: b.id, tur: t.tur, buro: null };
+    }
+    if (t.tur === "IPTAL" || !yeni || !yeniBitis) {
+      const g = await tx.stajBasvurusu.updateMany({ where: { id: b.id, durum: b.durum }, data: { durum: "IPTAL", komisyonNotu: yanit || null } });
+      if (!g.count) throw new Error("Başvurunun durumu işlem sırasında değişti");
+      await tx.durumGecmisi.create({ data: { basvuruId: b.id, onceki: b.durum, yeni: "IPTAL", yapanId: k.id, aciklama: "Öğrencinin iptal isteği kabul edildi" } });
+      await bildir(tx, b.ogrenciId, { baslik: "Stajın iptal edildi", metin: `${TUR_ADI[b.tur]}: iptal isteğin kabul edildi. Yeni bir başvuru yapabilirsin.`, baglanti: adres });
+    } else {
+      const g = await tx.stajBasvurusu.updateMany({
+        where: { id: b.id, durum: b.durum },
+        data: {
+          durum: "DUZELTME_GEREKLI", baslangic: dbTarihi(yeni), bitis: dbTarihi(yeniBitis), topluGonderimId: null, incelemeBasladi: null, inceleyenId: null, belgeTeslimAlindi: null,
+          duzeltmeKapsami: ["form"], gonderildi: t.olusturuldu, sureEsnetildi: b.sureEsnetildi ?? new Date(), baslangicGerekcesi: gerekceIster({ ...v, baslangic: yeni }, kurallar) ? t.aciklama.slice(0, 500) : null,
+          komisyonNotu: `Tarih değişikliğin kabul edildi. Yeni tarihli formu indir, yeniden imzalat ve yükle.${yanit ? ` ${yanit}` : ""}`,
+        },
+      });
+      if (!g.count) throw new Error("Başvurunun durumu işlem sırasında değişti");
+      await tx.belge.updateMany({ where: { basvuruId: b.id, tur: { in: ["EK1", "EK1A", "EK2", "ONAYLI_KABUL"] } }, data: { gecerli: false } });
+      await tx.durumGecmisi.create({ data: { basvuruId: b.id, onceki: b.durum, yeni: "DUZELTME_GEREKLI", yapanId: k.id, aciklama: `Tarih değişikliği kabul edildi: ${uzunTarih(yeni)} - ${uzunTarih(yeniBitis)}` } });
+      await bildir(tx, b.ogrenciId, { baslik: "Tarih değişikliğin kabul edildi", metin: `${TUR_ADI[b.tur]}: yeni tarihli formu indir, imzalatıp yükle ve yeniden gönder. SGK girişin yeni tarihe göre yapılmadan staja başlama.`, baglanti: adres });
+    }
+    // Büronun listesine girmiş stajda, yapılacak ya da yapılmış SGK girişi değişir.
+    if (!["BUROYA_ILETILDI", "SGK_TAMAM", "STAJDA"].includes(b.durum) || b.yurtdisi) return { id: b.id, tur: t.tur, buro: null };
+    const metin = `${ogrenci}, ${b.ogrenci.ogrenciNo}: ${eski} tarihli staj ${t.tur === "IPTAL" ? "iptal edildi" : "başka tarihe alındı; yeni liste ayrıca gelecek"}. Yapıldıysa SGK girişinin düzeltilmesi gerekir.`;
+    await roleBildir(tx, "BURO", { baslik: t.tur === "IPTAL" ? "Staj iptal edildi" : "Staj tarihi değişti", metin, baglanti: "/buro" });
+    return { id: b.id, tur: t.tur, buro: metin };
+  });
+  if (sonuc.hata !== undefined) return { hata: sonuc.hata };
+  await kaydet(k.id, `${TALEP_ADI[sonuc.tur]} isteği ${karar === "kabul" ? "kabul edildi" : "reddedildi"}`, sonuc.id);
+  revalidatePath("/komisyon", "layout");
+  const alici = ayar.get("buro.eposta");
+  if (sonuc.buro && alici) {
+    try {
+      await postaGonder({ kime: alici, yanitAdresi: k.eposta, konu: sonuc.tur === "IPTAL" ? "Staj iptali" : "Staj tarihi değişikliği", metin: ["Merhaba,", "", sonuc.buro, "", "Kolay gelsin,", `${k.ad} ${k.soyad}`, "Bilgisayar Mühendisliği Staj Komisyonu"].join("\n") });
+    } catch (e) {
+      console.error("Büroya değişiklik postası gönderilemedi:", e instanceof Error ? e.message : e);
+      return { tamam: `Karar kaydedildi, ama ${alici} adresine e-posta gönderilemedi. Büroya ayrıca haber ver.` };
+    }
+  }
+  return { tamam: karar === "kabul" ? "İstek kabul edildi." : "İstek reddedildi." };
 }
 
 /** Büroya gönderilmemiş onay geri alınabilir. */
@@ -75,6 +197,7 @@ export async function topluOnayla(_: FormDurumu, veri: FormData): Promise<FormDu
       if (d?.durum !== "TAMAMLANDI" || d.sonuclar.length) return false;
       const { count } = await tx.stajBasvurusu.updateMany({ where: { id, durum: "KOMISYONDA" }, data: { durum: "ONAYLANDI", komisyonNotu: null } });
       if (!count) return false;
+      await tx.stajBasvurusu.updateMany({ where: { id, incelemeBasladi: null }, data: { incelemeBasladi: new Date(), inceleyenId: k.id } });
       const b = await tx.stajBasvurusu.findUniqueOrThrow({ where: { id }, select: { ogrenciId: true, tur: true } });
       await tx.durumGecmisi.create({ data: { basvuruId: id, onceki: "KOMISYONDA", yeni: "ONAYLANDI", yapanId: k.id, aciklama: "Toplu onay" } });
       await bildir(tx, b.ogrenciId, { baslik: KARARLAR.onayla.baslik, metin: `${TUR_ADI[b.tur]}: ${KARARLAR.onayla.metin}`, baglanti: `/ogrenci/basvuru/${id}` });
@@ -189,7 +312,7 @@ export async function sonucVer(id: string, _: FormDurumu, veri: FormData): Promi
     const metin = sonuc === "kabul" ? `${gun} işgünün kabul edildi.${gun! < enCok ? " Komisyonun notunu oku." : ""}` : "Komisyonun notunu oku.";
     await bildir(tx, b.ogrenciId, { baslik: d.baslik, metin: `${TUR_ADI[b.tur]}: ${metin}`, baglanti: `/ogrenci/basvuru/${id}` });
     if (sonuc === "kabul" && b.ogrenci.danismanId)
-      await bildir(tx, b.ogrenci.danismanId, { baslik: "Not girilecek staj var", metin: `${b.ogrenci.kullanici.ad} ${b.ogrenci.kullanici.soyad}, ${TUR_ADI[b.tur]}`, baglanti: "/danisman" });
+      await bildir(tx, b.ogrenci.danismanId, { baslik: "Öğrencinin stajı başarılı", metin: `${b.ogrenci.kullanici.ad} ${b.ogrenci.kullanici.soyad}, ${TUR_ADI[b.tur]}. OBS'ye başarılı olarak işleyebilirsin.`, baglanti: "/danisman" });
     return null;
   });
   if (hata) return { hata };

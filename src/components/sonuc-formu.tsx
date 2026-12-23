@@ -5,7 +5,7 @@ import { sonucVer } from "@/app/komisyon/islemler";
 import { Form, Gonder } from "./form";
 
 const SECENEKLER = [
-  ["kabul", "Stajı kabul et", "Danışmanın not listesine eklenir."],
+  ["kabul", "Stajı kabul et", "Danışmana stajın başarılı olduğu bildirilir."],
   ["geri", "Defteri geri çevir", "Öğrenci düzeltip yeniden teslim eder."],
   ["ret", "Stajı reddet", "Öğrenci stajı yeniden yapar."],
 ] as const;

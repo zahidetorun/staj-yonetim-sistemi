@@ -53,6 +53,16 @@ def test_saglam_form_gecer():
     assert "KALDI" not in durumlar(jpg(form()), beklenen()).values()
 
 
+def test_modele_giden_olcumler():
+    """Site bu biçimi bekler: her ölçüm durum, mesaj ve güven taşır (src/lib/denetim/servis.ts)"""
+    m = denetle(jpg(form(eksik=["firma_kase"])), beklenen())["model"]
+    assert set(m) == {"ust", "alt", "varlik", "islaklik", "tarihler"}
+    assert set(m["varlik"]) == {"ogrenci_imza", "firma_imza", "firma_kase"}
+    for x in [*m["varlik"].values(), *m["islaklik"].values()]:
+        assert set(x) == {"durum", "mesaj", "guven"}
+    assert m["varlik"]["firma_kase"]["durum"] != "GECTI"
+
+
 def test_hic_imzalanmamis():
     d = durumlar(jpg(form(eksik=tara.EKSIKLER)), beklenen())
     assert (d["ogrenci_imza"], d["firma_imza"], d["firma_kase"], d["onay_tarihi"]) == ("KALDI",) * 4
@@ -124,7 +134,7 @@ def test_onay_tarihi_yuklemeden_sonra(monkeypatch):
     monkeypatch.setattr(kurallar, "tarihi_ayikla", lambda _: date(2027, 6, 10))
     olcu = kurallar.alanlar.Murekkep(miktar=500, hat=0, harf=5, diger=0)
     s = kurallar.oku(form())
-    tarih = lambda gun: kurallar.onay_tarihi(s, [(100, 100, 400, 200)], [olcu], gun)["durum"]
+    tarih = lambda gun: kurallar.onay_tarihi(s, [(100, 100, 400, 200)], [olcu], gun)[0]["durum"]
     assert (tarih("2027-06-09"), tarih("2027-06-10")) == ("KALDI", "GECTI")
 
 

@@ -74,6 +74,30 @@ export async function etkinlikDegistir(id: string, aktif: boolean, _: FormDurumu
   return null;
 }
 
+/** Başkanlık şimdilik yalnızca unvandır; aynı anda bir kişi başkan olur. */
+export async function baskanYap(id: string, baskan: boolean, _: FormDurumu): Promise<FormDurumu> {
+  const y = await rolGerekli("YONETICI");
+  const oldu = await db.$transaction(async (tx) => {
+    if (baskan && (await tx.kullanici.count({ where: { id, rol: "KOMISYON" } }))) await tx.kullanici.updateMany({ where: { baskan: true }, data: { baskan: false } });
+    return (await tx.kullanici.updateMany({ where: { id, rol: "KOMISYON" }, data: { baskan } })).count;
+  });
+  if (!oldu) return { hata: "Yalnızca komisyon üyesi başkan olabilir." };
+  await kaydet(y.id, baskan ? "Komisyon başkanı seçildi" : "Komisyon başkanlığı kaldırıldı", id);
+  revalidatePath("/yonetim/kullanicilar");
+  return null;
+}
+
+export async function danismanAta(id: string, _: FormDurumu, veri: FormData): Promise<FormDurumu> {
+  const y = await rolGerekli("YONETICI");
+  const s = bosIse(z.uuid("Danışman seç.")).safeParse(veri.get("danismanId"));
+  if (!s.success) return ilkHata(s.error);
+  if (s.data && !(await db.kullanici.count({ where: { id: s.data, rol: "DANISMAN" } }))) return { hata: "Danışman bulunamadı." };
+  await db.ogrenci.update({ where: { kullaniciId: id }, data: { danismanId: s.data ?? null } });
+  await kaydet(y.id, "Danışman atandı", id);
+  revalidatePath("/yonetim/kullanicilar");
+  return { tamam: "Danışman kaydedildi." };
+}
+
 export async function sifreSifirla(id: string, _: FormDurumu): Promise<FormDurumu> {
   const y = await rolGerekli("YONETICI");
   if (id === y.id) return { hata: "Kendi şifreni üstteki menüden değiştir." };
@@ -96,7 +120,7 @@ const ayarSemalari = {
 };
 // Planlayıcının anlamlı sonuç verebilmesi için gereken aralıklar
 const sayiAraliklari: Record<string, [number, number]> = {
-  "staj.isgunu": [1, 60], "staj.haftalik_en_az": [1, 6], "basvuru.donem_ici_son_gun": [1, 28], "basvuru.onceden_gun": [0, 90],
+  "staj.isgunu": [1, 60], "staj.haftalik_en_az": [1, 6], "basvuru.donem_ici_son_gun": [1, 28], "basvuru.onceden_gun": [0, 90], "basvuru.yaz_ek_gun": [0, 30],
 };
 
 export async function ayarlariKaydet(_: FormDurumu, veri: FormData): Promise<FormDurumu> {
@@ -134,27 +158,35 @@ const olaySemasi = z
   })
   .refine((o) => !o.bitis || o.bitis >= o.baslangic, "Bitiş başlangıçtan önce olamaz.");
 
-export async function olayEkle(_: FormDurumu, veri: FormData): Promise<FormDurumu> {
-  const y = await rolGerekli("YONETICI");
+const takvimDegisti = () => {
+  for (const y of ["/yonetim/takvim", "/komisyon/takvim", "/ogrenci"]) revalidatePath(y, "layout");
+};
+
+async function olayYaz(id: number | null, veri: FormData): Promise<FormDurumu> {
+  const y = await rolGerekli("YONETICI", "KOMISYON");
   const s = olaySemasi.safeParse(Object.fromEntries(veri));
   if (!s.success) return ilkHata(s.error);
   const { ad, tur, baslangic, bitis = baslangic } = s.data;
+  const data = { ad, tur, baslangic: dbTarihi(baslangic), bitis: dbTarihi(bitis) };
   try {
-    await db.takvimOlayi.create({ data: { ad, tur, baslangic: dbTarihi(baslangic), bitis: dbTarihi(bitis) } });
+    if (id === null) await db.takvimOlayi.create({ data });
+    else if (!(await db.takvimOlayi.updateMany({ where: { id }, data })).count) return { hata: "Bu kayıt silinmiş. Sayfayı yenile." };
   } catch (e) {
     if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002") return { hata: "Bu ad ve başlangıç tarihi takvimde zaten var." };
     throw e;
   }
-  await kaydet(y.id, "Takvime eklendi", ad, uzunTarih(baslangic));
-  revalidatePath("/yonetim/takvim");
-  return { tamam: `${ad} eklendi.` };
+  await kaydet(y.id, id === null ? "Takvime eklendi" : "Takvim değiştirildi", ad, uzunTarih(baslangic));
+  takvimDegisti();
+  return { tamam: id === null ? `${ad} eklendi.` : "Kaydedildi." };
 }
+export const olayEkle = async (_: FormDurumu, veri: FormData): Promise<FormDurumu> => olayYaz(null, veri);
+export const olayDegistir = async (id: number, _: FormDurumu, veri: FormData): Promise<FormDurumu> => olayYaz(id, veri);
 
 export async function olaySil(id: number, _: FormDurumu): Promise<FormDurumu> {
-  const y = await rolGerekli("YONETICI");
+  const y = await rolGerekli("YONETICI", "KOMISYON");
   const { count } = await db.takvimOlayi.deleteMany({ where: { id } });
   if (count) await kaydet(y.id, "Takvimden silindi", String(id));
-  revalidatePath("/yonetim/takvim");
+  takvimDegisti();
   return null;
 }
 

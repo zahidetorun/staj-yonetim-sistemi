@@ -8,11 +8,12 @@ import { dosyaCoz, dosyaSifrele } from "./sifreleme";
 
 const tam: BasvuruVerisi = {
   tur: "STAJ_I", donem: "YAZ", baslangic: "2027-07-05", cumartesiDahil: false, haftaGunleri: [], yurtdisi: false,
-  ogrenci: { ad: "A", soyad: "B", ogrenciNo: "1", tc: "1", dogumTarihi: "2004-01-01", telefon: "05000000000", eposta: "a@ornek.test" },
+  ogrenci: { ad: "A", soyad: "B", ogrenciNo: "1", tc: "1", dogumTarihi: "2004-01-01", telefon: "05000000000", eposta: "a@ornek.test", oncekiStaj: null },
   firma: { ad: "F", faaliyetAlani: "Yazılım", telefon: "1", faks: null, eposta: "f@ornek.test", adres: "X", calisanSayisi: 5, muhendisSayisi: 1, muhendisAlani: "Bilgisayar", kamuKurumu: false, vergiNo: null, vergiDairesi: null, sgkNo: null, bankaAdi: null, iban: null },
-  yetkili: { adSoyad: "Y", unvan: "Müdür", eposta: "y@ornek.test", telefon: "1" }, ucretli: false, devletKatkisi: false, ucretTutari: null,
+  yetkili: { adSoyad: "Y", unvan: "Müdür", eposta: "y@ornek.test", telefon: "1" }, ucretli: false, devletKatkisi: false, ucretTutari: null, gunSayisi: 20,
+  ek: { sorumluAdSoyad: "S", sorumluUnvan: "Mühendis", gerekce: null, dersDurumu: null, dersGunleri: [] },
 };
-const kurallar = { isgunu: 20, oncedenGun: 20, yazBaslangic: "06-01", yazSon: "07-15", donemIciSonGun: 10, haftalikEnAz: 3, pazartesiBaslar: true, yarimGunSayilir: true };
+const kurallar = { isgunu: 20, oncedenGun: 20, yazBaslangic: "06-01", yazSon: "07-15", yazEkGun: 1, donemIciSonGun: 10, haftalikEnAz: 3, pazartesiBaslar: true, yarimGunSayilir: true };
 const takvim = takvimVerileri.map(([ad, tur, baslangic, bitis]) => ({ ad, tur, baslangic, bitis: bitis ?? baslangic }));
 const hatalar = (veri: BasvuruVerisi, ek = {}) =>
   basvuruyuDenetle({ veri, takvim, kurallar, basvuruGunu: "2027-06-01", bugun: "2027-06-01", digerStajlar: [], ...ek }).bulgular.filter((b) => b.tur === "hata").map((b) => b.metin).join(" ");

@@ -26,26 +26,26 @@ export default async function DanismanPaneli() {
           <section>
             <h2 className="mb-3 text-lg">Öğrencilerim</h2>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-              <SayiKarti resim={<KartResmi tur="onay" />} deger={String(satirlar.length)} ad="Not girilecek staj" vurgulu={satirlar.length > 0} />
+              <SayiKarti resim={<KartResmi tur="onay" />} deger={String(satirlar.length)} ad="OBS'ye işlenecek staj" vurgulu={satirlar.length > 0} />
               <SayiKarti resim={<KartResmi tur="belge" />} deger={String(suren)} ad="Süren başvuru" />
               <SayiKarti resim={<KartResmi tur="gun" />} deger={String(ogrenci)} ad="Danışmanı olduğun öğrenci" />
             </div>
           </section>
           <section>
-            <h2 className="mb-1 text-lg">Not girilecek stajlar</h2>
-            <p className="mb-4 text-soluk">Komisyonun kabul ettiği stajlar. Notu OBS&apos;ye girince işaretle; listeden düşer.</p>
+            <h2 className="mb-1 text-lg">Başarılı stajlar</h2>
+            <p className="mb-4 text-soluk">Komisyon bu stajları başarılı buldu. OBS&apos;ye işleyince işaretle; listeden düşer.</p>
             <Form eylem={obsIsaretle.bind(null, true)} className="grid gap-5">
               {satirlar.length ? (
                 <>
                   <BasvuruTablosu satirlar={satirlar} sutun="tarih" secilebilir={() => true} />
-                  <div className="flex flex-wrap gap-3"><Gonder>Seçilenler OBS&apos;ye girildi</Gonder><a className="dugme dugme-ikincil" href="/api/danisman/liste" download>Listeyi Excel indir</a></div>
+                  <div className="flex flex-wrap gap-3"><Gonder>Seçilenler OBS&apos;ye işlendi</Gonder><a className="dugme dugme-ikincil" href="/api/danisman/liste" download>Listeyi Excel indir</a></div>
                 </>
-              ) : <Bos>Not girilecek staj yok. Komisyon bir stajı kabul edince burada görünür.</Bos>}
+              ) : <Bos>İşlenecek staj yok. Komisyon bir stajı kabul edince burada görünür.</Bos>}
             </Form>
           </section>
           {girilen.length > 0 && (
             <details>
-              <summary className="cursor-pointer text-lg font-semibold">Girilenler ({girilen.length})</summary>
+              <summary className="cursor-pointer text-lg font-semibold">İşlenenler ({girilen.length})</summary>
               <Form eylem={obsIsaretle.bind(null, false)} className="mt-4 grid gap-5">
                 <BasvuruTablosu satirlar={girilen} sutun="tarih" secilebilir={() => true} />
                 <div><Gonder ikincil>Seçilenlerin işaretini geri al</Gonder></div>

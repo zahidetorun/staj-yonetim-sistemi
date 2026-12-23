@@ -5,6 +5,7 @@ import { postaGonder } from "../posta";
 import { siteAdresi, vapidAnahtari } from "./ayar";
 import { BekleHatasi, KaliciHata } from "./hata";
 import { disMetin, pushAdresiGecerli, sonrakiZaman } from "./kurallar";
+import { teamsAyari, teamsYaz } from "./teams";
 import { telegramYaz } from "./telegram";
 
 /** Bu kadar eskimiş bildirim artık gönderilmez: "stajın yarın başlıyor" iki gün sonra gitmesin. */
@@ -60,12 +61,16 @@ async function gonder(b: Satir) {
   } else if (b.kanal === "TELEGRAM") {
     if (!k.telegramSohbetId) throw new KaliciHata("Telegram bağlantısı kaldırılmış.");
     await telegramYaz(k.telegramSohbetId, `${b.baslik}\n${disMetin(k.rol, b.metin)}\n\n${adres}`);
+  } else if (b.kanal === "TEAMS") {
+    const teams = await teamsAyari();
+    if (!teams) throw new KaliciHata("Teams bağlantısı kaldırılmış.");
+    await teamsYaz(teams, { alici: k.eposta, baslik: b.baslik, metin: disMetin(k.rol, b.metin), adres });
   } else await pushGonder(b, yol);
 }
 
 const durumu = globalThis as unknown as { gondericiCalisiyor?: boolean };
 
-/** Bekleyen e-posta, Telegram ve tarayıcı bildirimlerini gönderir. Aynı anda tek döngü çalışır. */
+/** Bekleyen e-posta, Telegram, Teams ve tarayıcı bildirimlerini gönderir. Aynı anda tek döngü çalışır. */
 export async function bildirimleriGonder() {
   if (durumu.gondericiCalisiyor) return;
   durumu.gondericiCalisiyor = true;

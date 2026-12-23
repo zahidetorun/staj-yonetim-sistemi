@@ -21,3 +21,10 @@ export const DONEM_ADI = { YAZ: "Yaz stajı", DONEM_ICI: "Dönem içi staj" } as
 /** Komisyon onayından sonra gelen durumlar */
 export const ONAY_SONRASI = ["ONAYLANDI", "BUROYA_ILETILDI", "SGK_TAMAM", "STAJDA", "TESLIM_BEKLENIYOR", "DEGERLENDIRMEDE", "KABUL"] as const;
 export const onaySonrasi = (d: Durum) => (ONAY_SONRASI as readonly string[]).includes(d);
+
+export const TALEP_ADI = { IPTAL: "Staj iptali", TARIH: "Tarih değişikliği" } as const;
+export const NEDEN_ADI = { ISYERI: "İşyerinden kaynaklanan sebep", SAGLIK: "Sağlık", DIGER: "Başka geçerli sebep" } as const;
+export const TALEP_DURUMU = { BEKLIYOR: "Komisyonun kararı bekleniyor", KABUL: "Kabul edildi", RED: "Reddedildi" } as const;
+/** Onaydan sonra staj bitene kadar iptal, staj başlayana kadar tarih değişikliği istenebilir. */
+export const talepEdilebilir = (tur: keyof typeof TALEP_ADI, d: Durum) =>
+  (["ONAYLANDI", "BUROYA_ILETILDI", "SGK_TAMAM", ...(tur === "IPTAL" ? ["STAJDA"] : [])] as string[]).includes(d);

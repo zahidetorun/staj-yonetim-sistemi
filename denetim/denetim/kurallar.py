@@ -10,7 +10,7 @@ from datetime import date
 import cv2
 from rapidfuzz import fuzz
 
-from . import alanlar, goruntu, okuma
+from . import alanlar, goruntu, kesit, okuma
 from .okuma import Sayfa, sade
 
 GECTI, KALDI, UYARI, ATLANDI = "GECTI", "KALDI", "UYARI", "ATLANDI"
@@ -77,8 +77,8 @@ def denetle(veri: bytes, b: Beklenen) -> dict:
         metin += "\n" + " ".join(w.metin for w in okuma.ocr(okuma.cizgileri_sil(s.gri), 6))
     k |= sablon_ve_tur(s, metin, b)
     k |= bilgiler(s, metin, b)
-    k |= imzalar(s, b, sayfalar[0], goruntu.pdf_yapisi(veri))
-    return {"kurallar": k, "metin": metin, "sayfa": len(sayfalar)}
+    imza, model = imzalar(s, b, sayfalar[0], goruntu.pdf_yapisi(veri))
+    return {"kurallar": k | imza, "metin": metin, "sayfa": len(sayfalar), "model": model}
 
 
 def oku(img) -> Sayfa:
@@ -288,7 +288,8 @@ def bilgiler(s: Sayfa, metin: str, b: Beklenen) -> dict:
     return k
 
 
-def imzalar(s: Sayfa, b: Beklenen, ham, yapi: goruntu.Yapi) -> dict:
+def imzalar(s: Sayfa, b: Beklenen, ham, yapi: goruntu.Yapi) -> tuple[dict, dict | None]:
+    """Kuralların sonuçları ve görsel dil modeli için görüntülerle ölçümler (EK-2'de modele sorulmaz)"""
     ek2 = b.tur == "EK2"
     yer = alanlar.yerleri_bul(s, ek2)
     olc = {ad: [alanlar.olc(alanlar.maske(s, k)) for k in kutular] for ad, kutular in yer.items()}
@@ -309,31 +310,36 @@ def imzalar(s: Sayfa, b: Beklenen, ham, yapi: goruntu.Yapi) -> dict:
     f = olc.get("firma", [])
     karar("firma_imza", [firma_imzasi(m) for m in f], "Firma yetkilisinin imzası eksik.", "Firma imzası seçilemedi.")
     karar("firma_kase", [firma_kasesi(m, ek2) for m in f], "Firma kaşesi eksik.", "Firma kaşesi seçilemedi.")
-    islaklik(k, s, yer, ham, yapi)
-    if not ek2:
-        k["onay_tarihi"] = onay_tarihi(s, yer.get("ogrenci_tarih"), olc.get("ogrenci_tarih"), b.yukleme)
-    return k
+    varlik = {kod: dict(x) for kod, x in k.items()}  # ıslaklık eklenmeden önceki sonuç
+    belirti = islaklik(s, yer, ham, yapi)
+    for kod, x in belirti.items():
+        if k[kod]["durum"] != KALDI:  # hiç olmayan imzaya "ıslak değil" denmez
+            agirlastir(k, kod, x)
+    if ek2:
+        return k, None
+    k["onay_tarihi"], okunan = onay_tarihi(s, yer.get("ogrenci_tarih"), olc.get("ogrenci_tarih"), b.yukleme)
+    return k, {"ust": kesit.ust_goruntu(s), "alt": kesit.alt_goruntu(s, yer), "varlik": varlik, "islaklik": belirti, "tarihler": okunan}
 
 
 ONAY = {"ogrenci_imza": "Öğrenci imzası", "firma_imza": "Yetkilinin imzası", "firma_kase": "Kaşe"}
 
 
-def islaklik(k: dict, s: Sayfa, yer: dict, ham, yapi: goruntu.Yapi) -> None:
+def islaklik(s: Sayfa, yer: dict, ham, yapi: goruntu.Yapi) -> dict:
     """Madde 19, 20 ve 22: imza ve kaşe kâğıda atılmış mı, yoksa belgeye resim olarak mı eklenmiş?
 
     Geri çevirmek için PDF'in kendi yapısı kanıt sayılır. Görüntüden çıkan belirtiler yalnızca uyarıdır.
     """
+    k: dict[str, dict] = {}
     kurallari = {"ogrenci_imza": ["ogrenci_imza"], "firma": ["firma_imza", "firma_kase"]}
 
     def yaz(alan, durum, mesaj, guven):
         for kod in kurallari[alan]:
-            if k[kod]["durum"] != KALDI:  # hiç olmayan imzaya "ıslak değil" denmez
-                agirlastir(k, kod, sonuc(durum, f"{ONAY[kod]} {mesaj}", guven))
+            agirlastir(k, kod, sonuc(durum, f"{ONAY[kod]} {mesaj}", guven))
 
     if yapi.resim_orani < 0.3:  # sayfa taranmamış, doğrudan bilgisayardan kaydedilmiş
         for alan in kurallari:
             yaz(alan, KALDI, "ıslak değil: belge taranmamış, bilgisayarda hazırlanmış. Formu yazdır, imzalat, kaşelet ve tara.", 0.95)
-        return
+        return k
     for alan in kurallari:
         for x0, y0, x1, y1 in yer.get(alan, []):
             if any(e[0] < x1 and e[2] > x0 and e[1] < y1 and e[3] > y0 for e in yapi.ekler):
@@ -345,28 +351,33 @@ def islaklik(k: dict, s: Sayfa, yer: dict, ham, yapi: goruntu.Yapi) -> None:
     elif goruntu.taranmamis_gibi(ham):
         neden = "ıslak mı anlaşılamadı: belge kâğıttan taranmış gibi durmuyor."
     else:
-        return
+        return k
     for alan in kurallari:
         yaz(alan, UYARI, neden, 0.5)
+    return k
 
 
-def onay_tarihi(s: Sayfa, kutular, olculer, yukleme: str | None) -> dict:
-    """Madde 21: öğrencinin onay tarihi yazılmış, geçerli ve yükleme gününden sonra değil. Süre şartına site bakar."""
+def onay_tarihi(s: Sayfa, kutular, olculer, yukleme: str | None) -> tuple[dict, list[str]]:
+    """Madde 21: öğrencinin onay tarihi yazılmış, geçerli ve yükleme gününden sonra değil. Süre şartına site bakar.
+
+    Tek tek okunan tarihler de döner; site bunları görsel dil modelinin okuduğuyla karşılaştırır.
+    """
     if not kutular:
-        return sonuc(UYARI, "Öğrenci onayındaki tarih seçilemedi.", 0.4)
+        return sonuc(UYARI, "Öğrenci onayındaki tarih seçilemedi.", 0.4), []
     if olculer[0].miktar < 60:
-        return sonuc(KALDI, "Öğrenci onayındaki tarih boş.")
+        return sonuc(KALDI, "Öğrenci onayındaki tarih boş."), []
     x0, y0, x1, y1 = kutular[0]
     kesit = s.gri[y0:y1, x0:x1]
     buyuk = cv2.copyMakeBorder(cv2.resize(kesit, None, fx=2, fy=2, interpolation=cv2.INTER_CUBIC), 20, 20, 20, 20, cv2.BORDER_CONSTANT, value=255)
     yakin = tarihi_ayikla(" ".join(w.metin for w in okuma.ocr(buyuk, 7)))
     genel = tarihi_ayikla(" ".join(w.metin for w in s.sozcukler if w.x < x1 and w.sag > x0 and w.y < y1 and w.alt > y0))
+    okunan = sorted({t.isoformat() for t in (yakin, genel) if t})
     # El yazısı kolay yanlış okunur: iki ayrı okuma aynı tarihi vermedikçe karar komisyona kalır.
     if yakin is None or yakin != genel:
-        return sonuc(UYARI, "Öğrenci onayındaki tarih okunamadı; el yazısı olabilir. Gözle kontrol et.", 0.4)
+        return sonuc(UYARI, "Öğrenci onayındaki tarih okunamadı; el yazısı olabilir. Gözle kontrol et.", 0.4), okunan
     if yukleme and yakin > date.fromisoformat(yukleme):
-        return sonuc(KALDI, f"Onay tarihi ({yakin:%d.%m.%Y}) belgenin yüklendiği günden sonra.", 0.8)
-    return sonuc(GECTI, None, 0.8)
+        return sonuc(KALDI, f"Onay tarihi ({yakin:%d.%m.%Y}) belgenin yüklendiği günden sonra.", 0.8), okunan
+    return sonuc(GECTI, None, 0.8), okunan
 
 
 # Eşikler 200 DPI'a göre, ornekler/ ile üretilen taramalarda ölçülerek seçildi.

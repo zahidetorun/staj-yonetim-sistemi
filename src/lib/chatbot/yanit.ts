@@ -6,7 +6,8 @@ import { dilModeliVar, modeleSor } from "../denetim/dil-modeli";
 import { DURUMLAR, TUR_ADI } from "../durum";
 import { maskele } from "../maske";
 import type { Rol } from "../roller";
-import { ara } from "./arama";
+import { roleBildir } from "../bildirim";
+import { ara, SSS_ONEKI } from "./arama";
 import { kapsam, kararVer, sade, type Karar } from "./metin";
 
 export type SohbetYaniti = {
@@ -16,6 +17,10 @@ export type SohbetYaniti = {
   baslik?: string;
   metin: string;
   kaynak?: string;
+  /** Komisyonun daha önce yanıtladığı benzer soru */
+  oncedenSoruldu?: boolean;
+  /** Yapay zekâ derledi; komisyon henüz kontrol etmedi */
+  yapayZeka?: boolean;
   baglanti?: { ad: string; yol: string };
   oneriler: { anahtar: string; baslik: string }[];
 };
@@ -42,7 +47,7 @@ async function modelIle(soru: string, parcalar: Parca[]): Promise<{ karar: Karar
   if (!dilModeliVar() || !parcalar.length) return null;
   try {
     const belge = parcalar.map((p) => `[${p.anahtar}] ${p.baslik}\n${p.metin}`).join("\n\n");
-    const y = modelYaniti.parse(await modeleSor("chatbot", `Bilgiler:\n"""\n${belge}\n"""\n\nÖğrencinin sorusu: ${JSON.stringify(soru)}`, 45_000));
+    const y = modelYaniti.parse(await modeleSor("chatbot", `Bilgiler:\n"""\n${belge}\n"""\n\nÖğrencinin sorusu: ${JSON.stringify(soru)}`, 90_000));
     if (y.durum === "kapsam_disi") return { karar: "KAPSAM_DISI", metin: "" };
     const parca = parcalar.find((p) => y.kaynaklar.includes(p.anahtar));
     // Kaynak gösteremeyen yanıt kullanılmaz: uydurma olabilir.
@@ -64,19 +69,29 @@ export async function yanitla(ham: string, k: Kisi): Promise<SohbetYaniti> {
   let karar = kararVer(adaylar[0]?.puan ?? 0, adaylar[1]?.puan ?? 0, konu, esik);
   let secilen: Parca | undefined = parcalar[0];
   let metin = secilen?.metin ?? "";
-  if (konu !== "disi") {
+  // Önce komisyonun onayladığı benzer soru: kendi eşiğini geçiyorsa hazır maddelerle başa baş olsa da o kullanılır.
+  const onayli = adaylar.find((a) => a.anahtar.startsWith(SSS_ONEKI) && a.puan >= esik.olasi && a.puan >= adaylar[0].puan - esik.fark);
+  const onayliParca = konu !== "disi" && onayli && parcalar.find((p) => p.anahtar === onayli.anahtar);
+  if (onayliParca) [karar, secilen, metin] = ["YANIT", onayliParca, onayliParca.metin];
+  // Hazır yanıtın yetmediği yerde yapay zekâ, yalnızca verilen belgelerden ve emin olduğunda yanıtlar.
+  let yapayZeka = false;
+  if (karar !== "YANIT" && konu !== "disi") {
     const m = await modelIle(soru, parcalar);
-    if (m) {
-      karar = m.karar;
-      if (m.parca) [secilen, metin] = [m.parca, m.metin];
-    }
+    if (m?.parca) [karar, secilen, metin, yapayZeka] = ["YANIT", m.parca, m.metin, true];
+    else if (m) karar = m.karar;
   }
 
-  const durum: SoruDurumu = karar === "YANIT" ? "YANITLANDI" : karar === "KAPSAM_DISI" ? "KAPSAM_DISI" : "YANITSIZ";
-  const kayit = await db.chatSorusu.create({ data: { soranId: k?.id, soru, durum, yanit: karar === "YANIT" ? metin : null } });
+  const durum: SoruDurumu = yapayZeka ? "KONTROL_BEKLIYOR" : karar === "YANIT" ? "YANITLANDI" : karar === "KAPSAM_DISI" ? "KAPSAM_DISI" : "YANITSIZ";
+  const kayit = await db.$transaction(async (tx) => {
+    // Kontrol bekleyen yanıt varken her soruda yeniden bildirim gitmez.
+    const bekleyen = yapayZeka && (await tx.chatSorusu.count({ where: { durum: "KONTROL_BEKLIYOR", olusturuldu: { gte: new Date(Date.now() - 60 * 60_000) } } }));
+    if (yapayZeka && !bekleyen) await roleBildir(tx, "KOMISYON", { baslik: "Yapay zekânın yanıtını kontrol et", metin: "Yapay zekâ bir staj sorusunu yanıtladı. Yanıtı onayla ya da değiştir.", baglanti: "/komisyon/sorular" });
+    return tx.chatSorusu.create({ data: { soranId: k?.id, soru, durum, yanit: karar === "YANIT" ? metin : null, yapayZeka, kaynak: karar === "YANIT" ? secilen?.kaynak : null } });
+  });
   const soruId = k?.rol === "OGRENCI" ? String(kayit.id) : null;
   const oneriler = parcalar.filter((p) => p !== secilen || karar !== "YANIT").slice(0, 3).map((p) => ({ anahtar: p.anahtar, baslik: p.baslik }));
-  if (karar === "YANIT" && secilen) return { soruId, tur: "yanit", ...parcadan(secilen), metin, oneriler: oneriler.slice(0, 2) };
+  if (karar === "YANIT" && secilen)
+    return { soruId, tur: "yanit", ...parcadan(secilen), ...(yapayZeka && { baslik: undefined, yapayZeka }), ...(!yapayZeka && secilen.anahtar.startsWith(SSS_ONEKI) && { oncedenSoruldu: true }), metin, oneriler: oneriler.slice(0, 2) };
   if (karar === "KAPSAM_DISI") return { soruId, tur: "kapsam_disi", metin: KAPSAM_METNI, oneriler: [] };
   return { soruId, tur: "oneri", metin: "Bundan emin olamadım. Aradığın bunlardan biri mi?", oneriler };
 }

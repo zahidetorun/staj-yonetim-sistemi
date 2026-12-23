@@ -47,6 +47,7 @@ export default async function AnaSayfa() {
         <nav aria-label="Ana menü" className="flex shrink-0 items-center gap-6 font-medium">
           <a className="hidden hover:text-lacivert sm:inline" href="#adimlar">Staj adımları</a>
           <a className="hidden hover:text-lacivert sm:inline" href="#formlar">Formlar</a>
+          <Link className="hidden hover:text-lacivert sm:inline" href="/sorular">Soru cevap</Link>
           <Link href={k ? ROL_BILGISI[k.rol].yol : "/giris"} className="dugme dugme-ikincil">{k ? "Panelime git" : "Giriş yap"}</Link>
         </nav>
       </header>

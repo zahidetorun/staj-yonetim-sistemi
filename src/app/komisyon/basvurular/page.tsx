@@ -7,7 +7,7 @@ import { Simge } from "@/components/simge";
 import { db } from "@/lib/db";
 import type { Durum } from "@/lib/durum";
 import { rolGerekli } from "@/lib/oturum";
-import { topluOnayla } from "../islemler";
+import { numarayaSureEsnet, topluOnayla } from "../islemler";
 
 export const metadata: Metadata = { title: "Başvurular" };
 
@@ -68,6 +68,13 @@ export default async function Basvurular({ searchParams }: { searchParams: Promi
             <div><Gonder onay="Seçtiğin başvurular onaylansın mı? Öğrencilere bildirim gider.">Seçilenleri onayla</Gonder></div>
           </Form>
         ) : <BasvuruTablosu satirlar={satirlar} ayrintiYolu="/komisyon/basvuru" />}
+      <details className="sayfa mt-10 p-5">
+        <summary className="cursor-pointer font-semibold">Süresi kapanan bir öğrenciye başvuru izni ver</summary>
+        <Form temizle eylem={numarayaSureEsnet} className="mt-4 grid max-w-xl gap-3">
+          <label className="alan"><span>Öğrenci numarası</span><input className="girdi" name="ogrenciNo" inputMode="numeric" maxLength={12} required /><span className="ipucu">Öğrencinin bekleyen taslağı için yaz başvurusunun kapanışı aranmaz. Öğrenciye bu izinden söz edilmez, kullanımın erişim kaydına yazılır.</span></label>
+          <div><Gonder>Süreyi esnet</Gonder></div>
+        </Form>
+      </details>
     </Kabuk>
   );
 }

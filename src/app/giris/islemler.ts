@@ -16,14 +16,17 @@ const IP_SINIRI = 50; // kampüs ağı tek IP'den çıkabilir
 const BOS_HASH = bcrypt.hashSync("olmayan-hesap", 12);
 
 const girisSemasi = z.object({
-  eposta: z.string().trim().toLowerCase().pipe(z.email()),
+  kullanici: z.string().trim().toLowerCase().min(3).max(200),
   sifre: z.string().min(1).max(200),
 });
 
 export async function girisYap(_: FormDurumu, veri: FormData): Promise<FormDurumu> {
-  const s = girisSemasi.safeParse({ eposta: veri.get("eposta"), sifre: veri.get("sifre") });
-  if (!s.success) return { hata: "E-posta adresini ve şifreni yaz." };
-  const { eposta, sifre } = s.data;
+  const s = girisSemasi.safeParse({ kullanici: veri.get("kullanici"), sifre: veri.get("sifre") });
+  if (!s.success) return { hata: "Öğrenci numaranı ya da e-postanı ve şifreni yaz." };
+  const { kullanici, sifre } = s.data;
+  const k = await db.kullanici.findFirst({ where: kullanici.includes("@") ? { eposta: kullanici } : { ogrenci: { ogrenciNo: kullanici } } });
+  // Numara ve e-postayla yapılan denemeler aynı sayaca yazılır.
+  const eposta = k?.eposta ?? kullanici;
   const ip = await istekIp();
 
   const zaman = { gte: new Date(Date.now() - PENCERE_DK * 60_000) };
@@ -34,10 +37,10 @@ export async function girisYap(_: FormDurumu, veri: FormData): Promise<FormDurum
   if (hesap >= HESAP_SINIRI || adres >= IP_SINIRI)
     return { hata: `Çok fazla hatalı deneme yapıldı. ${PENCERE_DK} dakika sonra yeniden dene.` };
 
-  const k = await db.kullanici.findUnique({ where: { eposta } });
   const dogru = (await bcrypt.compare(sifre, k?.sifreHash ?? BOS_HASH)) && !!k?.aktif;
   await db.girisDenemesi.create({ data: { eposta, ip, basarili: dogru } });
-  if (!dogru || !k) return { hata: "E-posta ya da şifre hatalı. Hesabın yoksa staj komisyonuna yaz." };
+  if (!dogru || !k) return { hata: "Kullanıcı adı ya da şifre hatalı. Hesabın yoksa üye ol." };
+  if (!k.epostaDogrulandi) return { hata: "E-postanı henüz doğrulamadın. Gönderdiğimiz bağlantıyı aç; süresi dolduysa yeniden üye ol." };
 
   await db.girisDenemesi.deleteMany({ where: { eposta, basarili: false } });
   await oturumAc(k);

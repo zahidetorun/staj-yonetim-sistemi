@@ -14,6 +14,14 @@ export function pushAdresiGecerli(adres: string) {
   return u.protocol === "https:" && !u.port && !u.username && !u.password && PUSH_SUNUCULARI.some((r) => r.test(u.hostname));
 }
 
+/** Teams akışlarının (Power Automate) ve eski web kancalarının sunucuları */
+const TEAMS_SUNUCULARI = [/\.logic\.azure\.com$/, /\.api\.powerplatform\.com$/, /\.webhook\.office\.com$/];
+export function teamsAdresiGecerli(adres: string) {
+  if (!URL.canParse(adres)) return false;
+  const u = new URL(adres);
+  return u.protocol === "https:" && (!u.port || u.port === "443") && !u.username && !u.password && TEAMS_SUNUCULARI.some((r) => r.test(u.hostname));
+}
+
 const BEKLEME_DK = [1, 5, 30, 120];
 /** n. denemeden sonra ne zaman yeniden deneneceği; null ise vazgeçilir */
 export const sonrakiZaman = (deneme: number, simdi: number) => (deneme > BEKLEME_DK.length ? null : new Date(simdi + BEKLEME_DK[deneme - 1] * 60_000));

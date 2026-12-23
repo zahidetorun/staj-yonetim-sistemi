@@ -2,12 +2,14 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { gizliOku, gizliYaz } from "@/lib/bildirim-kanallari/ayar";
+import { gizliOku, gizliYaz, siteAdresi } from "@/lib/bildirim-kanallari/ayar";
 import { smtpAdresi, smtpOku } from "@/lib/bildirim-kanallari/kurallar";
+import { teamsSemasi, teamsYaz } from "@/lib/bildirim-kanallari/teams";
 import { telegramCagir } from "@/lib/bildirim-kanallari/telegram";
 import { db } from "@/lib/db";
 import type { FormDurumu } from "@/lib/form";
 import { kaydet } from "@/lib/kayit";
+import { microsoftSemasi } from "@/lib/microsoft";
 import { rolGerekli } from "@/lib/oturum";
 import { postaGonder } from "@/lib/posta";
 
@@ -85,6 +87,39 @@ export async function telegramSil(_: FormDurumu): Promise<FormDurumu> {
   await gizliYaz("TELEGRAM_BOTU", null);
   await db.kullanici.updateMany({ data: { telegramSohbetId: null, telegramKodOzet: null, telegramKodBitis: null } });
   return bitti(y.id, "Telegram botu kaldırıldı", "Bot kaldırıldı.");
+}
+
+export async function teamsKaydet(_: FormDurumu, veri: FormData): Promise<FormDurumu> {
+  const y = await rolGerekli("YONETICI");
+  const s = teamsSemasi.safeParse({ adres: veri.get("adres") ?? "", kisiye: veri.get("kisiye") === "evet" });
+  if (!s.success) return { hata: s.error.issues[0].message };
+  try {
+    await teamsYaz(s.data, { alici: y.eposta, baslik: "Deneme bildirimi", metin: "Bu iletiyi görüyorsan Teams bağlantısı çalışıyor.", adres: await siteAdresi() });
+  } catch (e) {
+    return { hata: `Teams'e ulaşılamadı, kaydedilmedi: ${e instanceof Error ? e.message : ""}` };
+  }
+  await gizliYaz("TEAMS", JSON.stringify(s.data));
+  return bitti(y.id, "Teams bağlantısı değiştirildi", "Bağlandı. Teams'e bir deneme iletisi gönderildi.");
+}
+
+export async function teamsSil(_: FormDurumu): Promise<FormDurumu> {
+  const y = await rolGerekli("YONETICI");
+  await gizliYaz("TEAMS", null);
+  return bitti(y.id, "Teams bağlantısı kaldırıldı", "Bağlantı kaldırıldı.");
+}
+
+export async function microsoftKaydet(_: FormDurumu, veri: FormData): Promise<FormDurumu> {
+  const y = await rolGerekli("YONETICI");
+  const s = microsoftSemasi.safeParse(Object.fromEntries(veri));
+  if (!s.success) return { hata: s.error.issues[0].message };
+  await gizliYaz("MICROSOFT", JSON.stringify(s.data));
+  return bitti(y.id, "Microsoft girişi değiştirildi", "Kaydedildi. Giriş sayfasında “Microsoft ile gir” düğmesi göründü; kendi hesabınla dene.");
+}
+
+export async function microsoftSil(_: FormDurumu): Promise<FormDurumu> {
+  const y = await rolGerekli("YONETICI");
+  await gizliYaz("MICROSOFT", null);
+  return bitti(y.id, "Microsoft girişi kapatıldı", "Kapatıldı. Numara ve şifreyle giriş sürüyor.");
 }
 
 export async function siteKaydet(_: FormDurumu, veri: FormData): Promise<FormDurumu> {

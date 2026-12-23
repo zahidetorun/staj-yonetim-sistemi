@@ -5,8 +5,9 @@ import { Baslik, Bos, Kabuk } from "@/components/kabuk";
 import { ayarlar } from "@/lib/ayarlar";
 import { db } from "@/lib/db";
 import { gonderilebilirler } from "@/lib/gonderim";
+import { buroSonGunu } from "@/lib/isgunu";
 import { rolGerekli } from "@/lib/oturum";
-import { zamanYaz } from "@/lib/tarih";
+import { bugun, gunden, uzunTarih, zamanYaz } from "@/lib/tarih";
 import { buroyaGonder } from "../islemler";
 
 export const metadata: Metadata = { title: "Büroya gönder" };
@@ -19,9 +20,11 @@ export default async function Gonderim() {
     ayarlar(),
   ]);
   const alici = ayar.get("buro.eposta");
+  const son = satirlar.flatMap((b) => (b.baslangic ? [buroSonGunu(gunden(b.baslangic))] : [])).sort()[0];
   return (
     <Kabuk kullanici={k}>
       <Baslik aciklama={<>Onaylı öğrencilerin EK-3 listesi <strong className="text-murekkep">{alici}</strong> adresine Excel olarak gider. Stajı en yakın olan en üstte.</>}>Büroya gönder</Baslik>
+      {son && <p className={`mb-5 max-w-2xl border-l-4 pl-3 ${son <= bugun() ? "border-kase" : "border-fosfor"}`}>Büro, pazartesi başlayacak stajların listesini en geç bir önceki çarşamba ister. Bu liste için son gün <strong>{uzunTarih(son)}</strong>{son < bugun() && "; süre geçti, büroyu ayrıca ara"}.</p>}
       {/* Form hep yerinde durur; liste boşalınca da gönderim sonucu görünür. */}
       <Form eylem={buroyaGonder} className="grid gap-5">
         {satirlar.length ? (

@@ -31,6 +31,10 @@ model Kullanici {
   aktif             Boolean  @default(true)
   /// İlk girişte yeni şifre belirlemesi gerekir
   sifreDegistirmeli Boolean  @default(true)
+  /// Komisyon başkanı; şimdilik yalnızca unvan olarak görünür, yetkisi üyeyle aynıdır
+  baskan            Boolean  @default(false)
+  /// Kendi üyeliğini açan öğrenci, e-postasını doğrulamadan giriş yapamaz
+  epostaDogrulandi  DateTime? @default(now())
   /// Artırılınca kullanıcının açık tüm oturumları geçersiz olur
   oturumSurumu      Int      @default(0)
   epostaBildirimi   Boolean  @default(true)
@@ -53,6 +57,8 @@ model Kullanici {
   sicilFisleri       SicilFisi[]
   sorulanSorular     ChatSorusu[]        @relation("Soran")
   yanitlananSorular  ChatSorusu[]        @relation("Yanitlayan")
+  inceledikleri      StajBasvurusu[]     @relation("Inceleyen")
+  verdigiKararlar    DegisiklikTalebi[]
 
   @@index([rol, aktif])
   @@map("kullanici")
@@ -68,6 +74,8 @@ model Ogrenci {
   /// TC'nin anahtarlı özeti: şifreyi çözmeden eşleştirme ve tekillik için
   tcOzet      String    @unique
   dogumTarihi DateTime? @db.Date
+  /// Bu sistemden önce kabul edilmiş staj; forma yazılır
+  oncekiStaj  String?
   danismanId  String?   @db.Uuid
   danisman    Kullanici? @relation("DanismanOgrencileri", fields: [danismanId], references: [id])
 
@@ -115,6 +123,11 @@ enum StajDonemi {
 enum StajTuru {
   STAJ_I
   STAJ_II
+}
+
+enum DersDurumu {
+  DEVAM_EDIYOR
+  DERSLERI_BITTI
 }
 
 enum BasvuruDurumu {
@@ -173,6 +186,12 @@ model StajBasvurusu {
   cumartesiDahil  Boolean       @default(false)
   /// Dönem içi stajda çalışılan günler: 1 = pazartesi … 6 = cumartesi
   haftaGunleri    Int[]         @default([])
+  /// Dönem içi stajda öğrencinin ders durumu; hangi belgelerin isteneceğini belirler
+  dersDurumu      DersDurumu?
+  /// Öğrencinin dersi olan günler; staj günüyle çakışırsa uyarı çıkar
+  dersGunleri     Int[]         @default([])
+  /// Pazartesi dışında başlayan stajda öğrencinin yazdığı sebep
+  baslangicGerekcesi String?
   yurtdisi        Boolean       @default(false)
   ucretli         Boolean       @default(false)
   /// Firma ücretin bir kısmını işsizlik fonundan isteyecek: EK-2 ve EK-3'ün firma sütunları gerekir
@@ -182,8 +201,21 @@ model StajBasvurusu {
   yetkiliUnvan    String?
   yetkiliEposta   String?
   yetkiliTelefon  String?
+  /// Stajdan sorumlu olacak mühendis
+  sorumluAdSoyad  String?
+  sorumluUnvan    String?
   vlogAdresi      String?
   komisyonNotu    String?
+  /// Komisyonun düzeltilmesini istediği bölümler; boşsa hepsi düzenlenebilir
+  duzeltmeKapsami String[]      @default([])
+  /// "İncelemeye Al" düğmesine basıldığı an; bundan sonra öğrenci geri çekemez
+  incelemeBasladi DateTime?
+  inceleyenId     String?       @db.Uuid
+  inceleyen       Kullanici?    @relation("Inceleyen", fields: [inceleyenId], references: [id], onDelete: SetNull)
+  /// Komisyon bu başvuruda süre kuralını esnetti. Öğrenciye hiçbir ekranda söylenmez.
+  sureEsnetildi   DateTime?
+  /// Islak imzalı ve kaşeli Staj Başvuru Belgesi'nin elden alındığı gün
+  belgeTeslimAlindi DateTime?   @db.Date
   kabulEdilenGun  Int?
   gonderildi      DateTime?
   /// Defter ve vlog teslim edildiği an
@@ -201,10 +233,49 @@ model StajBasvurusu {
   hatirlatmalar Hatirlatma[]
   defterOzeti  DefterOzeti?
   sicilFisi    SicilFisi?
+  talepler     DegisiklikTalebi[]
 
   @@index([durum, gonderildi])
   @@index([ogrenciId])
   @@map("staj_basvurusu")
+}
+
+enum TalepTuru {
+  IPTAL
+  TARIH
+}
+
+enum TalepNedeni {
+  ISYERI
+  SAGLIK
+  DIGER
+}
+
+enum TalepDurumu {
+  BEKLIYOR
+  KABUL
+  RED
+}
+
+/// Onaydan sonra iptal ya da tarih değişikliği isteği; kararı komisyon verir
+model DegisiklikTalebi {
+  id            Int           @id @default(autoincrement())
+  basvuruId     String        @db.Uuid
+  basvuru       StajBasvurusu @relation(fields: [basvuruId], references: [id], onDelete: Cascade)
+  tur           TalepTuru
+  neden         TalepNedeni
+  aciklama      String
+  yeniBaslangic DateTime?     @db.Date
+  durum         TalepDurumu   @default(BEKLIYOR)
+  yanit         String?
+  kararVerenId  String?       @db.Uuid
+  kararVeren    Kullanici?    @relation(fields: [kararVerenId], references: [id], onDelete: SetNull)
+  kararZamani   DateTime?
+  olusturuldu   DateTime      @default(now())
+
+  @@index([durum, olusturuldu])
+  @@index([basvuruId])
+  @@map("degisiklik_talebi")
 }
 
 model DurumGecmisi {
@@ -250,6 +321,8 @@ enum BelgeTuru {
   SICIL_FISI
   DEKONT
   DIGER
+  DERS_PROGRAMI
+  TRANSKRIPT
 }
 
 model Belge {
@@ -270,6 +343,7 @@ model Belge {
   yuklendi    DateTime      @default(now())
 
   denetimler BelgeDenetimi[]
+  onKontrol  OnKontrol?
 
   @@unique([basvuruId, tur, surum])
   @@map("belge")
@@ -344,6 +418,25 @@ model BelgeDenetimi {
   @@index([durum, olusturuldu])
   @@index([basvuruId])
   @@map("belge_denetimi")
+}
+
+/// İmzalı form yüklenince yerel yapay zekâ modelinin yaptığı ön kontrol. Belgeyi geri çevirmez; öğrenciyi uyarır, komisyona görünür.
+model OnKontrol {
+  belgeId     String        @id @db.Uuid
+  belge       Belge         @relation(fields: [belgeId], references: [id], onDelete: Cascade)
+  durum       DenetimDurumu @default(BEKLIYOR)
+  deneme      Int           @default(0)
+  basladi     DateTime?
+  bitti       DateTime?
+  hata        String?
+  /// Madde madde sonuç: var, yok, emin değilim ve kısa gerekçe
+  sonuc       Json?
+  /// Modelin ham yanıtı; belge denetimi modeli ikinci kez çalıştırmasın diye saklanır
+  yanit       Json?
+  olusturuldu DateTime      @default(now())
+
+  @@index([durum, olusturuldu])
+  @@map("on_kontrol")
 }
 
 enum KuralDurumu {
@@ -487,6 +580,7 @@ enum BildirimKanali {
   EPOSTA
   TELEGRAM
   PUSH
+  TEAMS
 }
 
 model Bildirim {
@@ -562,6 +656,8 @@ enum SoruDurumu {
   KAPSAM_DISI
   HOCA_BEKLIYOR
   HOCA_YANITLADI
+  /// Yapay zekâ yanıtladı, komisyonun onayı bekleniyor
+  KONTROL_BEKLIYOR
 }
 
 model ChatSorusu {
@@ -571,6 +667,9 @@ model ChatSorusu {
   soru         String
   yanit        String?
   durum        SoruDurumu
+  /// Yanıtı yapay zekâ üretti; ekranda böyle belirtilir
+  yapayZeka    Boolean    @default(false)
+  kaynak       String?
   yanitlayanId String?    @db.Uuid
   yanitlayan   Kullanici? @relation("Yanitlayan", fields: [yanitlayanId], references: [id], onDelete: SetNull)
   sssId        Int?

@@ -11,9 +11,9 @@ export async function komisyonaIlet(soruId: string, ogrenciId: string): Promise<
   if (bugunku >= GUNLUK_SINIR) return { hata: `Günde en çok ${GUNLUK_SINIR} soru iletebilirsin. Acilse komisyona e-posta yaz.`, kod: 429 };
   const oldu = await db.$transaction(async (tx) => {
     const { count } = await tx.chatSorusu.updateMany({
-      where: { id: BigInt(soruId), soranId: ogrenciId, durum: { in: ["YANITSIZ", "YANITLANDI", "KAPSAM_DISI"] } }, data: { durum: "HOCA_BEKLIYOR" },
+      where: { id: BigInt(soruId), soranId: ogrenciId, durum: { in: ["YANITSIZ", "YANITLANDI", "KAPSAM_DISI", "KONTROL_BEKLIYOR"] } }, data: { durum: "HOCA_BEKLIYOR" },
     });
-    if (count) await roleBildir(tx, "KOMISYON", { baslik: "Öğrenciden yeni soru", metin: "Chatbotun yanıtlayamadığı bir soru var.", baglanti: "/komisyon/sorular" });
+    if (count) await roleBildir(tx, "KOMISYON", { baslik: "Öğrenciden yeni soru", metin: "Bir öğrenci sorusunu komisyona iletti.", baglanti: "/komisyon/sorular" });
     return count;
   });
   return oldu ? null : { hata: "Bu soru zaten iletilmiş.", kod: 409 };

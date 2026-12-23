@@ -9,7 +9,7 @@ const guvenlikBasliklari = [
 
 const config: NextConfig = {
   poweredByHeader: false,
-  headers: async () => [{ source: "/:path*", headers: guvenlikBasliklari }],
+  headers: async () => [{ source: "/:path*", headers: guvenlikBasliklari }, { source: "/api/belge/:id", headers: [{ key: "X-Frame-Options", value: "SAMEORIGIN" }] }],
 };
 
 export default config;

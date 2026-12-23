@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { stajPlanla, type Bulgu, type Donem, type StajKurallari, type TakvimGirdisi } from "@/lib/isgunu";
+import { EN_COK_GUN, gerekceIster, sayilmayanGunler, stajPlanla, type Bulgu, type Donem, type StajKurallari, type TakvimGirdisi } from "@/lib/isgunu";
 import { gunAdi, gunEkle, gunGecerli, haftaninGunu, kisaTarih, uzunTarih } from "@/lib/tarih";
 
 const GUNLER = ["Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz"];
@@ -11,10 +11,11 @@ const ISARET: Record<Bulgu["tur"], { ad: string; sinif: string }> = {
   bilgi: { ad: "Bilgi", sinif: "border-lacivert" },
 };
 
+type DersDurumu = "DEVAM_EDIYOR" | "DERSLERI_BITTI";
 type PlanlayiciOzellikleri = {
   takvim: TakvimGirdisi[]; kurallar: StajKurallari; bugun: string; ilkBaslangic: string;
   /** Başvuru formunda kayıtlı değerler */
-  ilk?: { donem: Donem; cumartesi: boolean; haftaGunleri: number[] };
+  ilk?: { donem: Donem; cumartesi: boolean; haftaGunleri: number[]; gunSayisi: number; gerekce: string | null; dersDurumu: DersDurumu | null; dersGunleri: number[] };
 };
 
 /** Ana sayfada tek başına, başvuru ekranında formun parçası olarak çalışır; alan adları bu yüzden var. */
@@ -24,14 +25,22 @@ export function Planlayici(p: PlanlayiciOzellikleri) {
   const [cumartesi, setCumartesi] = useState(p.ilk?.cumartesi ?? false);
   const [haftaGunleri, setHaftaGunleri] = useState(p.ilk?.haftaGunleri.length ? p.ilk.haftaGunleri : [1, 2, 3]);
 
+  const [gunSayisi, setGunSayisi] = useState(String(p.ilk?.gunSayisi ?? p.kurallar.isgunu));
+  const [dersDurumu, setDersDurumu] = useState<DersDurumu | null>(p.ilk?.dersDurumu ?? null);
+  const [dersGunleri, setDersGunleri] = useState(p.ilk?.dersGunleri ?? []);
+  const hedef = Math.min(EN_COK_GUN, Math.max(1, Number(gunSayisi) || p.kurallar.isgunu));
+
   const gecerli = gunGecerli(baslangic) && baslangic >= "2020-01-01" && baslangic <= "2099-12-31";
   const plan = useMemo(
     () =>
       gecerli
-        ? stajPlanla({ baslangic, donem, cumartesi, haftaGunleri, takvim: p.takvim, kurallar: p.kurallar, bugun: p.bugun })
+        ? stajPlanla({ baslangic, donem, cumartesi, haftaGunleri, takvim: p.takvim, kurallar: p.kurallar, bugun: p.bugun, gunSayisi: hedef,
+            dersGunleri: dersDurumu === "DEVAM_EDIYOR" ? dersGunleri : [], dersleriBitti: donem === "DONEM_ICI" && dersDurumu === "DERSLERI_BITTI" })
         : null,
-    [gecerli, baslangic, donem, cumartesi, haftaGunleri, p],
+    [gecerli, baslangic, donem, cumartesi, haftaGunleri, hedef, dersDurumu, dersGunleri, p],
   );
+  const gerekce = gecerli && gerekceIster({ baslangic, donem, haftaGunleri }, p.kurallar);
+  const sayilmayan = plan ? sayilmayanGunler(plan, donem) : [];
   const uygun = plan?.bitis && !plan.bulgular.some((b) => b.tur === "hata");
 
   return (
@@ -52,32 +61,45 @@ export function Planlayici(p: PlanlayiciOzellikleri) {
         <label className="alan">
           <span>Başlangıç</span>
           <input type="date" name="baslangic" className="girdi" value={baslangic} onChange={(e) => setBaslangic(e.target.value)} />
+          <span className="ipucu">Pazartesi başlaman önerilir.</span>
+        </label>
+        {p.ilk && gerekce && (
+          <label className="alan border-l-4 border-fosfor pl-3">
+            <span>Pazartesi başlamama sebebin</span>
+            <textarea className="girdi" name="gerekce" rows={3} maxLength={500} defaultValue={p.ilk.gerekce ?? ""} />
+            <span className="ipucu">Zorunlu. Komisyon bu sebebi okur.</span>
+          </label>
+        )}
+        <label className="alan">
+          <span>Staj gün sayısı</span>
+          <input type="number" name="gunSayisi" className="girdi" value={gunSayisi} onChange={(e) => setGunSayisi(e.target.value)} />
+          <span className="ipucu">Bir zorunlu staj {p.kurallar.isgunu} işgünüdür. Bitişi sistem hesaplar.</span>
         </label>
 
         {donem === "YAZ" ? (
           <label className="flex items-start gap-2.5">
             <input type="checkbox" name="cumartesi" className="mt-1 size-4.5 accent-lacivert" checked={cumartesi} onChange={(e) => setCumartesi(e.target.checked)} />
             <span>
-              Firma cumartesi çalışıyor
-              <span className="ipucu block">Komisyonun onayı gerekir.</span>
+              Cumartesi günleri de çalışacağım
+              <span className="ipucu block">Beyanın yeterli, ayrıca onay gerekmez.</span>
             </span>
           </label>
         ) : (
-          <fieldset>
-            <legend className="mb-1 font-semibold">Firmaya gideceğin günler</legend>
-            <div className="grid grid-cols-3 gap-x-3 gap-y-2">
-              {GUNLER.slice(0, 6).map((ad, i) => (
-                <label key={ad} className="flex items-center gap-2">
-                  <input
-                    type="checkbox" name="haftaGunleri" value={i + 1} className="size-4.5 accent-lacivert" checked={haftaGunleri.includes(i + 1)}
-                    onChange={(e) => setHaftaGunleri((h) => (e.target.checked ? [...h, i + 1] : h.filter((x) => x !== i + 1)))}
-                  />
-                  {ad}
+          <>
+          {p.ilk && (
+            <fieldset className="grid gap-2">
+              <legend className="mb-1 font-semibold">Ders durumun</legend>
+              {([["DEVAM_EDIYOR", "Derslerim devam ediyor", "Ders programını ve transkriptini yüklersin."], ["DERSLERI_BITTI", "Derslerimi bitirdim, mezun durumdayım", "Yalnızca transkriptini yüklersin."]] as const).map(([d, ad, ipucu]) => (
+                <label key={d} className="flex items-start gap-2.5">
+                  <input type="radio" name="dersDurumu" value={d} className="mt-1 size-4 accent-lacivert" checked={dersDurumu === d} onChange={() => setDersDurumu(d)} />
+                  <span>{ad}<span className="ipucu block">{ipucu}</span></span>
                 </label>
               ))}
-            </div>
-            <p className="ipucu mt-2">Devam zorunluluğu olan dersinin bulunduğu günleri seçme.</p>
-          </fieldset>
+            </fieldset>
+          )}
+          {p.ilk && dersDurumu === "DEVAM_EDIYOR" && <GunSecimi ad="dersGunleri" baslik="Dersinin olduğu günler" secili={dersGunleri} degistir={setDersGunleri} />}
+          <GunSecimi ad="haftaGunleri" baslik="Firmaya gideceğin günler" secili={haftaGunleri} degistir={setHaftaGunleri} ipucu="Devam zorunluluğu olan dersinin bulunduğu günleri seçme." />
+          </>
         )}
 
         <dl className="grid gap-3 border-t border-cizgi pt-5" aria-live="polite">
@@ -98,9 +120,15 @@ export function Planlayici(p: PlanlayiciOzellikleri) {
         ) : (
           <p>Takvimi görmek için geçerli bir başlangıç tarihi ve çalışma günü seç.</p>
         )}
+        {sayilmayan.length > 0 && (
+          <div className="mt-5">
+            <h3 className="font-semibold">Staj gününden sayılmayanlar</h3>
+            <ul className="mt-1 grid gap-0.5">{sayilmayan.map((s) => <li key={s.ad}><span className="font-medium">{s.ad}:</span> <span className="text-soluk">{s.gunler}</span></li>)}</ul>
+          </div>
+        )}
         <div aria-live="polite" className="mt-5 grid gap-2.5">
           {uygun && plan.bulgular.every((b) => b.tur === "bilgi") && (
-            <p className="border-l-4 border-yesil pl-3">Bu plan {p.kurallar.isgunu} işgününü tamamlıyor ve başvuru tarihlerine uyuyor.</p>
+            <p className="border-l-4 border-yesil pl-3">Bu plan {hedef} işgününü tamamlıyor ve başvuru tarihlerine uyuyor.</p>
           )}
           {plan?.bulgular.map((b) => (
             <p key={b.metin} className={`border-l-4 pl-3 ${ISARET[b.tur].sinif}`}>
@@ -110,6 +138,26 @@ export function Planlayici(p: PlanlayiciOzellikleri) {
         </div>
       </div>
     </div>
+  );
+}
+
+function GunSecimi({ ad, baslik, secili, degistir, ipucu }: { ad: string; baslik: string; secili: number[]; degistir: (f: (h: number[]) => number[]) => void; ipucu?: string }) {
+  return (
+    <fieldset>
+      <legend className="mb-1 font-semibold">{baslik}</legend>
+      <div className="grid grid-cols-3 gap-x-3 gap-y-2">
+        {GUNLER.slice(0, 6).map((g, i) => (
+          <label key={g} className="flex items-center gap-2">
+            <input
+              type="checkbox" name={ad} value={i + 1} className="size-4.5 accent-lacivert" checked={secili.includes(i + 1)}
+              onChange={(e) => degistir((h) => (e.target.checked ? [...h, i + 1] : h.filter((x) => x !== i + 1)))}
+            />
+            {g}
+          </label>
+        ))}
+      </div>
+      {ipucu && <p className="ipucu mt-2">{ipucu}</p>}
+    </fieldset>
   );
 }
 

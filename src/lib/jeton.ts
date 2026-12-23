@@ -6,7 +6,7 @@ export const OTURUM_SANIYE = 8 * 60 * 60;
 
 export type JetonIcerigi = { kullaniciId: string; rol: Rol; surum: number };
 
-function anahtar() {
+export function jetonAnahtari() {
   const a = process.env.JWT_ANAHTARI ?? "";
   if (a.length < 32) throw new Error("JWT_ANAHTARI tanımlı değil ya da çok kısa.");
   return new TextEncoder().encode(a);
@@ -19,11 +19,11 @@ export const jetonUret = (i: JetonIcerigi) =>
     .setIssuer("sys")
     .setIssuedAt()
     .setExpirationTime(`${OTURUM_SANIYE}s`)
-    .sign(anahtar());
+    .sign(jetonAnahtari());
 
 export async function jetonOku(jeton: string | undefined): Promise<JetonIcerigi | null> {
   if (!jeton) return null;
-  const a = anahtar();
+  const a = jetonAnahtari();
   try {
     const { payload } = await jwtVerify(jeton, a, { issuer: "sys", algorithms: ["HS256"] });
     const rol = ROLLER.find((r) => r === payload.rol);

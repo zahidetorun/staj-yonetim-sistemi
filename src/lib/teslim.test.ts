@@ -5,12 +5,12 @@ import { maskele } from "./maske";
 import { ayniAdres, sicilOrtalamasi, sonTeslimGunu } from "./teslim";
 
 describe("son teslim günü", () => {
-  const g = { yazSon: "2026-10-30", donemIciGun: 30 };
-  it("yaz stajında ilan edilen tarih, yalnızca o yıl için", () => {
-    expect(sonTeslimGunu({ ...g, donem: "YAZ", bitis: "2026-08-14" })).toBe("2026-10-30");
-    expect(sonTeslimGunu({ ...g, donem: "YAZ", bitis: "2027-08-02" })).toBeNull();
-  });
-  it("dönem içinde bitişten 30 gün sonra", () => expect(sonTeslimGunu({ ...g, donem: "DONEM_ICI", bitis: "2026-12-04" })).toBe("2027-01-03"));
+  const donem = (baslangic: string, bitis: string) => ({ ad: "Güz dönemi", tur: "DERS_DONEMI" as const, baslangic, bitis });
+  const g = { yazSon: "2026-10-30", yazGun: 30, donemIciGun: 30, takvim: [donem("2026-09-14", "2027-01-03"), donem("2027-09-13", "2028-01-02")] };
+  it("yaz stajında ilan edilen tarih, yalnızca o yıl için", () => expect(sonTeslimGunu({ donem: "YAZ", bitis: "2026-08-14" }, g)).toBe("2026-10-30"));
+  it("ilan yoksa güz dönemi başladıktan 30 gün sonra", () => expect(sonTeslimGunu({ donem: "YAZ", bitis: "2027-08-02" }, g)).toBe("2027-10-13"));
+  it("takvimde güz dönemi yoksa tarih uydurmaz", () => expect(sonTeslimGunu({ donem: "YAZ", bitis: "2028-08-02" }, g)).toBeNull());
+  it("dönem içinde bitişten 30 gün sonra", () => expect(sonTeslimGunu({ donem: "DONEM_ICI", bitis: "2026-12-04" }, g)).toBe("2027-01-03"));
 });
 
 describe("maskeleme", () => {

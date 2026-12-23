@@ -1,10 +1,19 @@
+import type { TakvimGirdisi } from "./isgunu";
 import { gunEkle, type Gun } from "./tarih";
 
-/** Defterin son teslim günü. Yaz stajında bölümün ilan ettiği tarih bu staj için güncel değilse null. */
-export function sonTeslimGunu(g: { donem: "YAZ" | "DONEM_ICI"; bitis: Gun | null; yazSon: Gun; donemIciGun: number }): Gun | null {
+export type TeslimKurallari = { yazSon: Gun; yazGun: number; donemIciGun: number; takvim: TakvimGirdisi[] };
+
+/**
+ * Defterin son teslim günü. Dönem içi stajda bitişten, yaz stajında güz dönemi başladıktan sonra sayılır.
+ * Bölüm o yıl için bir tarih ilan ettiyse yaz stajında o geçerlidir. Takvimde dönem yoksa null.
+ */
+export function sonTeslimGunu(g: { donem: "YAZ" | "DONEM_ICI"; bitis: Gun | null }, k: TeslimKurallari): Gun | null {
   if (!g.bitis) return null;
-  if (g.donem === "DONEM_ICI") return gunEkle(g.bitis, g.donemIciGun);
-  return g.yazSon >= g.bitis && g.yazSon.slice(0, 4) === g.bitis.slice(0, 4) ? g.yazSon : null;
+  const bitis = g.bitis;
+  if (g.donem === "DONEM_ICI") return gunEkle(bitis, k.donemIciGun);
+  if (k.yazSon >= bitis && k.yazSon.slice(0, 4) === bitis.slice(0, 4)) return k.yazSon;
+  const guz = k.takvim.filter((o) => o.tur === "DERS_DONEMI" && o.baslangic > bitis && o.baslangic.slice(0, 4) === bitis.slice(0, 4)).map((o) => o.baslangic).sort()[0];
+  return guz ? gunEkle(guz, k.yazGun) : null;
 }
 
 /** Amir değerlendirmesindeki ölçütler; sicil fişindeki sırayla */

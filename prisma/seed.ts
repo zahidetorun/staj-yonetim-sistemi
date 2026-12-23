@@ -90,8 +90,8 @@ async function ornekKullanicilar() {
         data: {
           ogrenciId: o.id, firmaId: firmalar[(i + j) % 3].id, tur: j === 0 ? "STAJ_I" : "STAJ_II", durum,
           donem: kabul ? "YAZ" : "DONEM_ICI",
-          // Yaz: hafta içi 20 gün. Dönem içi: pazartesi-salı-çarşamba 20 gün (Ramazan Bayramı hariç).
-          baslangic: dbTarihi(kabul ? "2026-07-20" : "2027-02-08"), bitis: dbTarihi(kabul ? "2026-08-14" : "2027-03-29"),
+          // Yaz: hafta içi 20 gün. Dönem içi: pazartesi-salı-çarşamba 20 gün (Ramazan Bayramı ve arifesi hariç).
+          baslangic: dbTarihi(kabul ? "2026-07-20" : "2027-02-08"), bitis: dbTarihi(kabul ? "2026-08-14" : "2027-03-30"),
           haftaGunleri: kabul ? [] : [1, 2, 3], gunSayisi: 20, kabulEdilenGun: kabul ? 20 : null,
           gonderildi: new Date(kabul ? "2026-06-22T09:00:00Z" : `2026-12-${10 + i}T09:00:00Z`),
           komisyonNotu: durum === "DUZELTME_GEREKLI" ? "Firma kaşesi okunmuyor. Formu yeniden tarayıp yükle." : null,

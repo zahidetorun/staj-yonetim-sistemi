@@ -22,10 +22,10 @@ export const surec = (k: StajKurallari, a: Map<string, string>): Asama[] => [
     ad: "Başvur",
     adimlar: [
       { no: 6, ad: "Formları hazırla", metin: "Yaz için EK-1, dönem içi için EK-1A. Ücret alacaksan EK-2 de gerekir. Giriş yapıp bilgileri yazınca sistem formları doldurur." },
-      { no: 7, ad: "Firmaya imzalat", metin: "Yetkili formu imzalar ve kaşeler.", dikkat: "İmza da kaşe de ıslak olmalı; görüntü olarak yapıştırılan kabul edilmez." },
+      { no: 7, ad: "Firmaya imzalat", metin: "Yetkili formu imzalar ve kaşeler; sonra tarayıp tek dosya olarak yükle.", dikkat: "İmza da kaşe de ıslak olmalı; görüntü olarak yapıştırılan kabul edilmez." },
       { no: 8, ad: "Belgeleri gönder", metin: "Göndermeden önce tarihleri, imzayı, kaşeyi ve taramanın okunurluğunu bir kez daha kontrol et." },
-      { no: 9, ad: "Komisyon onayını bekle", metin: "Belgelerin önce otomatik denetlenir; eksik varsa hemen söylenir. Sonra komisyon inceler." },
-      { no: 10, ad: "Onaylı formu al", metin: "Onay e-postayla gelir.", dikkat: `Staja ${a.get("onay.hatirlatma_gun")} gün kaldıysa ve onay gelmediyse komisyona yaz.` },
+      { no: 9, ad: "Komisyon onayını bekle", metin: "Belgelerin önce otomatik denetlenir; eksik varsa hemen söylenir. Komisyon incelemeye alana kadar başvurunu geri çekebilirsin." },
+      { no: 10, ad: "Onaylı formu al", metin: "Karar çıkınca bildirim gelir; onaylı formu başvurunun sayfasından indirirsin.", dikkat: `Staja ${a.get("onay.hatirlatma_gun")} gün kaldıysa ve onay gelmediyse komisyona yaz.` },
     ],
   },
   {
@@ -42,7 +42,7 @@ export const surec = (k: StajKurallari, a: Map<string, string>): Asama[] => [
   {
     ad: "Teslim et",
     adimlar: [
-      { no: 17, ad: "Defteri ve sicil fişini teslim et", metin: "İkisini de bir komisyon üyesine elden ver. Senin yerine bir arkadaşın da götürebilir.", dikkat: "Kargoyla gönderilen kabul edilmez." },
+      { no: 17, ad: "Defteri yükle, belgeleri teslim et", metin: "Defteri tek PDF olarak yükle. Islak imzalı başvuru belgesini ve kapalı zarfla sicil fişini bir komisyon üyesine elden ver. Defterin aslı, komisyon istemedikçe teslim edilmez.", dikkat: "Kargoyla gönderilen kabul edilmez." },
     ],
   },
 ];

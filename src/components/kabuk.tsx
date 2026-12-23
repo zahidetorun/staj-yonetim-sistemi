@@ -13,6 +13,7 @@ const MENULER: Record<Rol, MenuOgesi[]> = {
   OGRENCI: [
     { ad: "Ana sayfa", yol: "/ogrenci", simge: "ev" },
     { ad: "Staj planla", yol: "/ogrenci/planla", simge: "takvim" },
+    { ad: "Soru cevap", yol: "/ogrenci/sorular", simge: "soru" },
     { ad: "Adımlar ve formlar", yol: "/ogrenci/rehber", simge: "rehber" },
     { ad: "Bilgilerim", yol: "/ogrenci/bilgiler", simge: "kisi" },
   ],
@@ -21,6 +22,7 @@ const MENULER: Record<Rol, MenuOgesi[]> = {
     { ad: "Başvurular", yol: "/komisyon/basvurular", simge: "dosya" },
     { ad: "Büroya gönder", yol: "/komisyon/gonderim", simge: "gonder" },
     { ad: "Sicil arşivi", yol: "/komisyon/arsiv", simge: "kilit" },
+    { ad: "Takvim", yol: "/komisyon/takvim", simge: "takvim" },
     { ad: "Öğrenci soruları", yol: "/komisyon/sorular", simge: "soru" },
   ],
   DANISMAN: [{ ad: "Ana sayfa", yol: "/danisman", simge: "ev" }],
@@ -37,7 +39,7 @@ const MENULER: Record<Rol, MenuOgesi[]> = {
   ],
 };
 
-type Kisi = { id: string; ad: string; soyad: string; rol: Rol };
+type Kisi = { id: string; ad: string; soyad: string; rol: Rol; baskan?: boolean };
 
 export async function Kabuk({ kullanici: k, children }: { kullanici: Kisi; children: React.ReactNode }) {
   const okunmamis = await okunmamisSayisi(k.id);
@@ -60,7 +62,7 @@ export async function Kabuk({ kullanici: k, children }: { kullanici: Kisi; child
         <header className="mb-6 flex items-center justify-end gap-4">
           <div className="flex items-center gap-3">
             <Bas ad={k.ad} soyad={k.soyad} />
-            <p className="leading-tight"><span className="block font-semibold">{k.ad} {k.soyad}</span><span className="ipucu">{ROL_BILGISI[k.rol].ad}</span></p>
+            <p className="leading-tight"><span className="block font-semibold">{k.ad} {k.soyad}</span><span className="ipucu">{k.baskan ? "Komisyon başkanı" : ROL_BILGISI[k.rol].ad}</span></p>
           </div>
           <Link href="/bildirimler" className="relative grid size-11 place-items-center rounded-full text-murekkep hover:bg-buz" aria-label={okunmamis ? `${okunmamis} okunmamış bildirim` : "Bildirimler"}>
             <Simge ad="zil" boy={24} />{okunmamis > 0 && <i className="absolute top-2 right-2 size-2.5 rounded-full bg-kase ring-2 ring-zemin" />}

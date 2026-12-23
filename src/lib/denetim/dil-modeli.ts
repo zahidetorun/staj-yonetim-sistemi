@@ -2,17 +2,19 @@ import "server-only";
 import { z } from "zod";
 import { db } from "../db";
 
-export const dilModeliVar = () => !!process.env.LLM_ADRESI;
+export const dilModeliVar = () => !!process.env.LLM_ADRESI && process.env.LLM_ADRESI !== "kapali";
 
-/** OpenAI uyumlu dil modeline (örneğin yerel Ollama) sorar, JSON yanıtı döner. Çağıran, kişisel veriyi önceden çıkarmalıdır. */
-export async function modeleSor(istemKodu: string, girdi: string, sureMs = 60_000): Promise<unknown> {
+/** OpenAI uyumlu dil modeline (örneğin yerel Ollama) sorar, JSON yanıtı döner. `g` verilirse görüntüyü yerel görsel modele sorar. Çağıran, kişisel veriyi önceden çıkarmalıdır. */
+export async function modeleSor(istemKodu: string, girdi: string, sureMs = 60_000, g?: { adres: string; model: string; gorsel: string; sema: object }): Promise<unknown> {
   const istem = await db.istemSablonu.findUniqueOrThrow({ where: { kod: istemKodu } });
-  const y = await fetch(`${process.env.LLM_ADRESI}/chat/completions`, {
+  const y = await fetch(`${g?.adres ?? process.env.LLM_ADRESI}/chat/completions`, {
     method: "POST",
-    headers: { "Content-Type": "application/json", ...(process.env.LLM_ANAHTARI && { Authorization: `Bearer ${process.env.LLM_ANAHTARI}` }) },
+    headers: { "Content-Type": "application/json", ...(!g && process.env.LLM_ANAHTARI && { Authorization: `Bearer ${process.env.LLM_ANAHTARI}` }) },
     body: JSON.stringify({
-      model: process.env.LLM_MODELI, temperature: 0, response_format: { type: "json_object" },
-      messages: [{ role: "system", content: istem.metin }, { role: "user", content: girdi }],
+      model: g?.model ?? process.env.LLM_MODELI, temperature: 0,
+      response_format: g ? { type: "json_schema", json_schema: { name: "yanit", strict: true, schema: g.sema } } : { type: "json_object" },
+      max_tokens: g ? 500 : 900,
+      messages: [{ role: "system", content: istem.metin }, { role: "user", content: g ? [{ type: "image_url", image_url: { url: `data:image/jpeg;base64,${g.gorsel}` } }, { type: "text", text: girdi }] : girdi }],
     }),
     signal: AbortSignal.timeout(sureMs),
   });

@@ -15,7 +15,7 @@ export async function obsIsaretle(girildi: boolean, _: FormDurumu, veri: FormDat
     where: { id: { in: s.data }, durum: "KABUL", ogrenci: { danismanId: k.id }, obsGirildi: girildi ? null : { not: null } }, data: { obsGirildi: girildi ? new Date() : null },
   });
   if (!count) return { hata: "Seçtiklerin zaten işaretlenmiş. Sayfayı yenile." };
-  await kaydet(k.id, girildi ? "OBS notu girildi" : "OBS işareti geri alındı", undefined, `${count} staj`);
+  await kaydet(k.id, girildi ? "OBS'ye işlendi" : "OBS işareti geri alındı", undefined, `${count} staj`);
   revalidatePath("/danisman");
-  return { tamam: girildi ? `${count} staj OBS'ye girildi olarak işaretlendi.` : `${count} stajın işareti geri alındı.` };
+  return { tamam: girildi ? `${count} staj OBS'ye işlendi olarak işaretlendi.` : `${count} stajın işareti geri alındı.` };
 }

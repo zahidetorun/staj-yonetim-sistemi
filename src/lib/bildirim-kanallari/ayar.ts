@@ -3,7 +3,7 @@ import * as webpush from "web-push";
 import { db } from "../db";
 import { coz, sifrele } from "../sifreleme";
 
-export type GizliAnahtar = "SMTP_ADRESI" | "POSTA_GONDEREN" | "TELEGRAM_JETONU" | "TELEGRAM_BOTU" | "SITE_ADRESI" | "VAPID";
+export type GizliAnahtar = "SMTP_ADRESI" | "POSTA_GONDEREN" | "TELEGRAM_JETONU" | "TELEGRAM_BOTU" | "SITE_ADRESI" | "VAPID" | "TEAMS" | "MICROSOFT";
 
 export async function gizliOku(anahtar: GizliAnahtar): Promise<string | null> {
   const k = await db.gizliAyar.findUnique({ where: { anahtar } });

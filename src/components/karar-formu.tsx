@@ -2,15 +2,16 @@
 
 import { useState } from "react";
 import { kararVer } from "@/app/komisyon/islemler";
+import { KAPSAMLAR } from "@/lib/basvuru";
 import { Form, Gonder } from "./form";
 
 const SECENEKLER = [
   ["onayla", "Onayla", "SGK girişi için büroya gönderilecekler listesine eklenir."],
-  ["duzeltme", "Düzeltme iste", "Öğrenci notunu okur, düzeltip yeniden gönderir."],
+  ["duzeltme", "Düzeltme iste", "Öğrenci yalnızca seçtiğin bölümü düzeltip yeniden gönderir."],
   ["reddet", "Reddet", "Başvuru kapanır. Öğrenci yeni başvuru yapabilir."],
 ] as const;
 
-export function KararFormu({ id, sorun }: { id: string; sorun: number }) {
+export function KararFormu({ id, sorun, donemIci }: { id: string; sorun: number; donemIci: boolean }) {
   const [karar, setKarar] = useState<string>("");
   const dugme = SECENEKLER.find(([d]) => d === karar)?.[1] ?? "Kararı kaydet";
   return (
@@ -24,6 +25,15 @@ export function KararFormu({ id, sorun }: { id: string; sorun: number }) {
           </label>
         ))}
       </fieldset>
+      {karar === "duzeltme" && (
+        <fieldset className="grid gap-1.5">
+          <legend className="mb-1 font-semibold">Düzeltilecek bölüm</legend>
+          {Object.entries(KAPSAMLAR).filter(([k]) => donemIci || k !== "dersbelge").map(([k, ad]) => (
+            <label key={k} className="flex items-center gap-2.5"><input type="checkbox" name="kapsam" value={k} className="size-4.5 accent-lacivert" />{ad}</label>
+          ))}
+          <p className="ipucu">Bilgi değişirse imzalı form da yenilenir; onu ayrıca seçmen gerekmez.</p>
+        </fieldset>
+      )}
       <label className="alan">
         <span>Öğrenciye not{karar === "duzeltme" || karar === "reddet" ? "" : " (isteğe bağlı)"}</span>
         <textarea className="girdi" name="not" rows={3} maxLength={1000} required={karar === "duzeltme" || karar === "reddet"} />

@@ -8,14 +8,15 @@ const sablon = (ad: string) => new Uint8Array(readFileSync(`sablonlar/${ad}`));
 const metin = (b: Uint8Array, yol = "word/document.xml") => strFromU8(unzipSync(b)[yol]).replace(/<[^>]+>/g, "|").replace(/\|+/g, "|");
 export const ornekVeri: BasvuruVerisi = {
   tur: "STAJ_II", donem: "DONEM_ICI", baslangic: "2027-02-08", cumartesiDahil: false, haftaGunleri: [1, 2, 3], yurtdisi: false,
-  ogrenci: { ad: "Öykü", soyad: "Öğrenci", ogrenciNo: "202313709901", tc: "10000000146", dogumTarihi: "2004-01-15", telefon: "0500 000 00 01", eposta: "ogrenci@ornek.test" },
+  ogrenci: { ad: "Öykü", soyad: "Öğrenci", ogrenciNo: "202313709901", tc: "10000000146", dogumTarihi: "2004-01-15", telefon: "0500 000 00 01", eposta: "ogrenci@ornek.test", oncekiStaj: null },
   firma: {
     ad: "Örnek & Deneme <Yazılım> Sanayi ve Ticaret Anonim Şirketi", faaliyetAlani: "Web yazılımı", telefon: "0266 000 00 00", faks: null, eposta: "bilgi@ornek.test",
     adres: "Örnek Mah. Deneme Cad. No: 1 Altıeylül / Balıkesir", calisanSayisi: 34, muhendisSayisi: 12, muhendisAlani: "Bilgisayar", kamuKurumu: false,
     vergiNo: "0123456789", vergiDairesi: "Kurtdereli", sgkNo: "1234567890", bankaAdi: "Örnek Bank / Merkez", iban: "TR330006100519786457841326",
   },
   yetkili: { adSoyad: "Ali Örnek", unvan: "Yazılım Müdürü", eposta: "ali@ornek.test", telefon: "0500 111 11 11" },
-  ucretli: true, devletKatkisi: true, ucretTutari: 8500.5,
+  ucretli: true, devletKatkisi: true, ucretTutari: 8500.5, gunSayisi: 20,
+  ek: { sorumluAdSoyad: "S", sorumluUnvan: "Mühendis", gerekce: null, dersDurumu: null, dersGunleri: [] },
 };
 const girdi: UretimGirdisi = { veri: ornekVeri, bitis: "2027-03-29", gunSayisi: 20, oncekiStajlar: ["Staj-I, 20 işgünü"] };
 const sakla = (ad: string, b: Uint8Array) => process.env.CIKTI && writeFileSync(`${process.env.CIKTI}/${ad}`, b);

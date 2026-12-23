@@ -8,9 +8,10 @@ const k = (mesaj: string): Sonuc => ({ durum: "KALDI", mesaj, guven: 0.9 });
 const tanimlar = kuralVerileri.map((x) => ({ no: x.no, kod: x.kod, engelleyici: x.engelleyici ?? true, aktif: true }));
 const veri: BasvuruVerisi = {
   tur: "STAJ_I", donem: "YAZ", baslangic: "2027-07-05", cumartesiDahil: false, haftaGunleri: [], yurtdisi: false,
-  ogrenci: { ad: "Öykü", soyad: "Şen", ogrenciNo: "202313709045", tc: "10000000146", dogumTarihi: "2004-01-01", telefon: "0532 111 11 11", eposta: "a@ornek.test" },
+  ogrenci: { ad: "Öykü", soyad: "Şen", ogrenciNo: "202313709045", tc: "10000000146", dogumTarihi: "2004-01-01", telefon: "0532 111 11 11", eposta: "a@ornek.test", oncekiStaj: null },
   firma: { ad: "F", faaliyetAlani: "Yazılım", telefon: "0266 111 11 11", faks: null, eposta: "f@ornek.test", adres: "X", calisanSayisi: 5, muhendisSayisi: 1, muhendisAlani: "Bilgisayar", kamuKurumu: false, vergiNo: null, vergiDairesi: null, sgkNo: null, bankaAdi: null, iban: null },
-  yetkili: { adSoyad: "Doç. Dr. H. Alper Kaya", unvan: "Müdür", eposta: "y@ornek.test", telefon: "1234" }, ucretli: false, devletKatkisi: false, ucretTutari: null,
+  yetkili: { adSoyad: "Doç. Dr. H. Alper Kaya", unvan: "Müdür", eposta: "y@ornek.test", telefon: "1234" }, ucretli: false, devletKatkisi: false, ucretTutari: null, gunSayisi: 20,
+  ek: { sorumluAdSoyad: "S", sorumluUnvan: "Mühendis", gerekce: null, dersDurumu: null, dersGunleri: [] },
 };
 // Python servisinin sorunsuz belgede döndürdüğü kodlar
 const okunan = Object.fromEntries(["okunaklilik", "belge_turu", "form_basligi", "tc", "ad_soyad", "ogrenci_no", "dogum_tarihi", "staj_tarihleri", "firma_adi", "faaliyet", "ogrenci_imza", "firma_imza", "firma_kase", "onay_tarihi"].map((x) => [x, g]));

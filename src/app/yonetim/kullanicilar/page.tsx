@@ -4,7 +4,7 @@ import { Baslik, Bos } from "@/components/kabuk";
 import { db } from "@/lib/db";
 import { rolGerekli } from "@/lib/oturum";
 import { ROL_BILGISI } from "@/lib/roller";
-import { etkinlikDegistir, sifreSifirla } from "../islemler";
+import { baskanYap, danismanAta, etkinlikDegistir, sifreSifirla } from "../islemler";
 import { YeniKullanici } from "./yeni";
 
 export const metadata: Metadata = { title: "Kullanıcılar" };
@@ -19,7 +19,7 @@ export default async function Kullanicilar({ searchParams }: { searchParams: Pro
   const [liste, toplam, danismanlar] = await Promise.all([
     db.kullanici.findMany({
       where, orderBy: [{ rol: "asc" }, { ad: "asc" }], take: EN_FAZLA,
-      select: { id: true, ad: true, soyad: true, eposta: true, rol: true, aktif: true, ogrenci: { select: { ogrenciNo: true } } },
+      select: { id: true, ad: true, soyad: true, eposta: true, rol: true, aktif: true, baskan: true, epostaDogrulandi: true, ogrenci: { select: { ogrenciNo: true, danismanId: true } } },
     }),
     db.kullanici.count({ where }),
     db.kullanici.findMany({ where: { rol: "DANISMAN", aktif: true }, select: { id: true, ad: true, soyad: true } }),
@@ -44,13 +44,20 @@ export default async function Kullanicilar({ searchParams }: { searchParams: Pro
               {liste.map((k) => (
                 <tr key={k.id} className={k.aktif ? "" : "text-soluk"}>
                   <td><span className="font-semibold">{k.ad} {k.soyad}</span><span className="ipucu block">{k.eposta}</span></td>
-                  <td className="whitespace-nowrap">{ROL_BILGISI[k.rol].ad}{k.ogrenci && <span className="ipucu block">{k.ogrenci.ogrenciNo}</span>}</td>
-                  <td>{k.aktif ? "Açık" : "Kapalı"}</td>
+                  <td className="whitespace-nowrap">{k.baskan ? "Komisyon başkanı" : ROL_BILGISI[k.rol].ad}{k.ogrenci && <span className="ipucu block">{k.ogrenci.ogrenciNo}</span>}</td>
+                  <td>{k.aktif ? "Açık" : "Kapalı"}{!k.epostaDogrulandi && <span className="ipucu block">E-posta doğrulanmadı</span>}</td>
                   <td>
                     {k.id === y.id ? <span className="ipucu">Senin hesabın</span> : (
                       <div className="flex flex-wrap gap-2">
                         <Form eylem={sifreSifirla.bind(null, k.id)}><Gonder ikincil onay={`${k.ad} ${k.soyad} için yeni geçici şifre üretilsin mi? Eski şifre çalışmaz olur.`}>Şifre sıfırla</Gonder></Form>
                         <Form eylem={etkinlikDegistir.bind(null, k.id, !k.aktif)}><Gonder ikincil>{k.aktif ? "Hesabı kapat" : "Hesabı aç"}</Gonder></Form>
+                        {k.rol === "KOMISYON" && <Form eylem={baskanYap.bind(null, k.id, !k.baskan)}><Gonder ikincil>{k.baskan ? "Başkanlığı kaldır" : "Başkan yap"}</Gonder></Form>}
+                        {k.ogrenci && (
+                          <Form eylem={danismanAta.bind(null, k.id)} className="flex flex-wrap items-center gap-2">
+                            <select className="girdi w-auto!" name="danismanId" aria-label={`${k.ad} ${k.soyad} için danışman`} defaultValue={k.ogrenci.danismanId ?? ""}><option value="">Danışman yok</option>{danismanlar.map((d) => <option key={d.id} value={d.id}>{d.ad} {d.soyad}</option>)}</select>
+                            <Gonder ikincil>Ata</Gonder>
+                          </Form>
+                        )}
                       </div>
                     )}
                   </td>

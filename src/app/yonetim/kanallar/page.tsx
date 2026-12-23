@@ -3,23 +3,26 @@ import { Form, Gonder } from "@/components/form";
 import { Baslik } from "@/components/kabuk";
 import { gizliOku, postaAyari, siteAdresi } from "@/lib/bildirim-kanallari/ayar";
 import { smtpOku, yerelSunucu } from "@/lib/bildirim-kanallari/kurallar";
+import { teamsAyari } from "@/lib/bildirim-kanallari/teams";
 import { db } from "@/lib/db";
+import { geriAdresi, microsoftAyari } from "@/lib/microsoft";
 import { rolGerekli } from "@/lib/oturum";
 import { zamanYaz } from "@/lib/tarih";
-import { denemePostasi, siteKaydet, smtpKaydet, smtpSifirla, telegramKaydet, telegramSil } from "./islemler";
+import { denemePostasi, microsoftKaydet, microsoftSil, siteKaydet, smtpKaydet, smtpSifirla, teamsKaydet, teamsSil, telegramKaydet, telegramSil } from "./islemler";
 
 export const metadata: Metadata = { title: "Bildirim kanalları" };
-const KANALLAR = { EPOSTA: "E-posta", TELEGRAM: "Telegram", PUSH: "Cihaz bildirimi" } as const;
+const KANALLAR = { EPOSTA: "E-posta", TELEGRAM: "Telegram", PUSH: "Cihaz bildirimi", TEAMS: "Teams" } as const;
 
 export default async function Kanallar() {
   await rolGerekli("YONETICI");
   const dis = { kanal: { not: "UYGULAMA" as const }, olusturuldu: { gte: new Date(Date.now() - 7 * 86_400_000) } };
-  const [posta, bot, site, giden, bekleyen, basarisiz, sorunlar] = await Promise.all([
+  const [posta, bot, site, giden, bekleyen, basarisiz, sorunlar, teams, microsoft, geri] = await Promise.all([
     postaAyari(), gizliOku("TELEGRAM_BOTU"), siteAdresi(),
     db.bildirim.groupBy({ by: ["kanal"], where: { ...dis, gonderildi: { not: null } }, _count: true }),
     db.bildirim.groupBy({ by: ["kanal"], where: { ...dis, gonderildi: null, sonrakiDeneme: { not: null } }, _count: true }),
     db.bildirim.groupBy({ by: ["kanal"], where: { ...dis, gonderildi: null, sonrakiDeneme: null }, _count: true }),
     db.bildirim.findMany({ where: { ...dis, gonderildi: null, hata: { not: null } }, orderBy: { id: "desc" }, take: 5, select: { id: true, kanal: true, hata: true, olusturuldu: true } }),
+    teamsAyari(), microsoftAyari(), geriAdresi(),
   ]);
   const smtp = smtpOku(posta.adres);
   const [, ad = "Staj Yönetim Sistemi", adres = ""] = /^(.*?)\s*<(.+)>$/.exec(posta.gonderen) ?? [];
@@ -70,6 +73,29 @@ export default async function Kanallar() {
             <div><Gonder>Botu bağla</Gonder></div>
           </Form>
           {bot && <Form eylem={telegramSil} className="mt-4"><Gonder ikincil onay="Bot kaldırılsın mı? Bağlı herkesin Telegram bildirimi kesilir.">Botu kaldır</Gonder></Form>}
+        </section>
+
+        <section className="sayfa p-5">
+          <h2 className="text-xl">Microsoft Teams</h2>
+          <p className="ipucu mb-4 max-w-2xl">{teams ? `Bağlı; ${teams.kisiye ? "bildirimler kişilere yazılıyor" : "komisyon bildirimleri kanala düşüyor"}. ` : ""}Teams&apos;te Workflows (İş Akışları) uygulamasından “When a Teams webhook request is received” akışını kur, verdiği adresi buraya yapıştır. Akış kurmak için okulun Teams yöneticisinin izni gerekebilir.</p>
+          <Form temizle eylem={teamsKaydet} className="grid max-w-xl gap-4">
+            <label className="alan"><span>Akış adresi</span><input className="girdi" name="adres" type="password" autoComplete="off" required /></label>
+            <label className="alan"><span>İletiler nereye gitsin?</span><select className="girdi" name="kisiye" defaultValue={teams?.kisiye ? "evet" : "hayir"}><option value="hayir">Komisyonun kanalına (yalnızca komisyon bildirimleri)</option><option value="evet">Kişilere (akış “alici” alanındaki e-postaya yazmalı)</option></select></label>
+            <div><Gonder>Teams&apos;i bağla ve dene</Gonder></div>
+          </Form>
+          {teams && <Form eylem={teamsSil} className="mt-4"><Gonder ikincil onay="Teams bağlantısı kaldırılsın mı?">Bağlantıyı kaldır</Gonder></Form>}
+        </section>
+
+        <section className="sayfa p-5">
+          <h2 className="text-xl">Microsoft ile giriş</h2>
+          <p className="ipucu mb-4 max-w-2xl">{microsoft ? "Açık. " : "Kapalı; numara ve şifreyle giriş çalışıyor. "}Okulun bilgi işlemi Microsoft Entra&apos;da bir uygulama kaydı açmalı (yalnızca bu kuruluşun hesapları, web). Yönlendirme adresi olarak şunu yazsın: <strong className="break-all">{geri}</strong></p>
+          <Form temizle eylem={microsoftKaydet} className="grid max-w-xl gap-4">
+            <label className="alan"><span>Kiracı kimliği (Directory ID)</span><input className="girdi" name="kiraci" autoComplete="off" required defaultValue={microsoft?.kiraci} /></label>
+            <label className="alan"><span>Uygulama kimliği (Application ID)</span><input className="girdi" name="istemciId" autoComplete="off" required defaultValue={microsoft?.istemciId} /></label>
+            <label className="alan"><span>İstemci sırrı (Client secret)</span><input className="girdi" name="sir" type="password" autoComplete="off" required /></label>
+            <div><Gonder>Microsoft girişini aç</Gonder></div>
+          </Form>
+          {microsoft && <Form eylem={microsoftSil} className="mt-4"><Gonder ikincil onay="Microsoft ile giriş kapatılsın mı?">Kapat</Gonder></Form>}
         </section>
 
         <section className="sayfa p-5">

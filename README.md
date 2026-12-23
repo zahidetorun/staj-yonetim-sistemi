@@ -14,7 +14,23 @@ Balıkesir Üniversitesi Bilgisayar Mühendisliği staj başvuru ve takip sistem
 3. İlk kurulum birkaç dakika sürer. Terminalde `Ready` yazınca <http://localhost:3000> adresini aç.
 
 Durdurmak için `Ctrl+C`. Yeniden açmak için `docker compose up`. Veriler silinmez.
-Her şeyi silip sıfırdan başlamak için `docker compose down -v`.
+`docker compose down -v` bütün hesapları ve belgeleri siler; bilerek sıfırlamıyorsan çalıştırma.
+
+### Yapay zekâ modelini kurmak (Windows)
+
+Model bu bilgisayarda çalışır; öğrenci bilgileri ve belgeler dışarı çıkmaz. İnternet yalnızca indirirken gerekir.
+
+1. [Ollama](https://ollama.com/download)'yı indirip kur.
+2. Başlat menüsünden PowerShell'i aç, şunu yaz (yaklaşık 3,4 GB iner):
+
+   ```
+   ollama pull qwen3-vl:4b-instruct
+   ```
+
+3. Siteyi `docker compose up --build` ile başlat. Yönetici panelindeki "Belge denetimi" sayfasında modelin durumu yazar.
+
+Ekran kartı yoksa bir form bir iki dakika sürebilir. Model kapalıysa başvurular durmaz, belge "elle kontrol gerekli" diye işaretlenir.
+Başka model denemek için `.env` dosyasına `GORSEL_MODELI=...` ve `LLM_MODELI=...` yaz. Kapatmak için ikisinin adresini `kapali` yap: `GORSEL_ADRESI=kapali`, `LLM_ADRESI=kapali`.
 
 ### Eski sürümden geçmek
 
@@ -26,7 +42,7 @@ Klasörün adı `staj-yonetim-sistemi` kaldığı sürece hesaplar, başvurular 
 ## Baştan sona deneme
 
 1. Öğrenci (`ogrenci5`) başvurur, imzalı taramayı yükler ve gönderir.
-2. Komisyon başvuruyu onaylar, "Büroya gönder" sayfasından listeyi yollar.
+2. Komisyon başvuruda "İncelemeye Al" der, belgeyi görüp onaylar, "Büroya gönder" sayfasından listeyi yollar.
 3. Posta <http://localhost:8025> adresine düşer.
 4. Staj bürosu SGK girişini işaretler; öğrenci bildirim alır.
 
@@ -48,16 +64,16 @@ Hepsinin şifresi `SysDeneme2026`. Kişiler, firmalar ve TC numaraları uydurmad
 ## Faz 2'yi denemek
 
 1. `ogrenci5@ornek.test` ile gir, Staj-I için "Başvuruya başla" de.
-2. Dönem içi stajı ve **en az 20 gün sonrasından bir pazartesiyi** seç. Yaz başvurusu 1 Haziran'dan önce gönderilemez, ama taslağı hazırlanabilir.
-3. Bilgileri doldur, dolu formu indir. Yazdır, uydurma bir imza ve kaşe ekle, tarayıp ya da fotoğrafını çekip yükle. İmzasız yüklersen sistemin belgeyi geri çevirdiğini görürsün.
-4. "Komisyona gönder" de. Denetim genelde bir dakikadan kısa sürer. Sonra `komisyon@ornek.test` ile girip başvuruyu aç.
+2. Dönem içi stajı ve **en az 10 gün sonrasından bir pazartesiyi** seç. Yaz başvurusu 1 Haziran'dan önce gönderilemez, ama taslağı hazırlanabilir.
+3. Altı adımı doldur, dolu formu indir. Ders programı ve transkript yerine herhangi bir PDF yükleyebilirsin. Yazdır, uydurma bir imza ve kaşe ekle, tarayıp ya da fotoğrafını çekip yükle. İmzasız yüklersen sistemin belgeyi geri çevirdiğini görürsün.
+4. "Komisyona gönder" de. Denetim modelin hızına göre birkaç dakika sürebilir. Sonra `komisyon@ornek.test` ile girip başvuruyu aç.
 
 Öğrenci EK-1 ya da EK-1A'yı, ücretli stajda ayrıca EK-2'yi yükler. EK-3'ü sistem hazırlar.
 
 ## Faz 1'de neler var
 
 - Ana sayfa: staj planlayıcı, 17 adım, formlar
-- E-posta ve şifreyle giriş (JWT), 5 rol, her role ayrı panel
+- Öğrenci numarası ya da e-posta ve şifreyle giriş (JWT), 5 rol, her role ayrı panel
 - Yönetici: kullanıcılar, staj kuralları, akademik takvim, denetim kuralları, erişim kaydı
 - Sonraki fazların tabloları da hazır; ekranları henüz yok
 
@@ -92,7 +108,7 @@ Denemelerde postalar gerçek adreslere gitmez; <http://localhost:8025> adresinde
 - Sistem defteri okur: günlük sayfası sayısı, imzasız ve tarihsiz sayfalar, birbirinin kopyası sayfalar, vlog karekodu, bir sayfalık özet, puan
 - Komisyon sicil fişini tarayıp arşivler; arşivde ada, numaraya, firmaya ve yıla göre arar
 - Komisyon stajı kabul eder, defteri geri çevirir ya da stajı reddeder
-- Danışman not listesini Excel indirir, OBS'ye girdiklerini işaretler
+- Danışman başarılı stajların listesini Excel indirir, OBS'ye girdiklerini işaretler
 
 Dil modeli bağlı değilse özet defterin kendi cümlelerinden seçilir ve puan yalnızca defterin **biçimini** ölçer.
 Model bağlıysa özeti ve içerik puanını o verir; metindeki adlar, numaralar ve adresler gönderilmeden önce gizlenir.
@@ -148,6 +164,53 @@ Gerçek sunucu bağlıyken `.test` ile biten örnek adreslere posta gönderilmez
 Bilgisayarda `localhost` üzerinden kurulum ve bildirim çalışır. Telefonda ikisi de sitenin HTTPS ile yayında olmasını ister.
 Yayına alınca "Bildirim kanalları" sayfasından site adresini de değiştir.
 
+### Microsoft Teams bildirimi
+
+Teams'te bir akış kurmak gerekir; okul bunu kapatmış olabilir, o zaman bilgi işlemden izin istenir.
+
+1. Teams'te komisyonun kanalını aç, kanal adının yanındaki üç noktadan **Workflows (İş Akışları)** seç.
+2. "When a Teams webhook request is received" (Teams web kancası isteği alındığında) şablonunu seç, kanala yazacak biçimde kaydet.
+3. Verdiği adresi yönetici panelindeki "Bildirim kanalları" sayfasında Microsoft Teams bölümüne yapıştır. Sistem bir deneme iletisi yollar; ulaşamazsa kaydetmez.
+
+"Kişilere" seçeneğinde akış, gelen verideki `alici` alanındaki e-postaya yazacak biçimde kurulmalı. Teams'e giden iletide görevliler için öğrenci adı yazmaz.
+
+### Microsoft hesabıyla giriş
+
+Okulun bilgi işlemi Microsoft Entra'da bir uygulama kaydı açmalı; izin gelene kadar numara ve şifreyle giriş çalışır.
+
+1. Bilgi işlemden isteyeceğin: "Yalnızca bu kuruluşun hesapları" için bir **web** uygulaması kaydı. Yönlendirme adresini panel gösterir (`<site adresi>/api/giris/microsoft/geri`).
+2. Sana üç değer verirler: Directory (tenant) ID, Application (client) ID, client secret. Bunları panele kendin yaz, kimseyle paylaşma.
+3. Site HTTPS ile yayında olmalı; Microsoft yalnızca `localhost` için `http` kabul eder.
+
+## Üyelik
+
+Öğrenci `/kayit` sayfasından numarası ve okul e-postasıyla üye olur, postadaki bağlantıyı açınca hesabı etkinleşir. Kabul edilen alan `.env` içinde `KAYIT_EPOSTA_ALANI` (varsayılan `balikesir.edu.tr`, alt alanlar dahil).
+Denemede doğrulama postası <http://localhost:8025> kutusuna düşer. Görevlilerin hesabını yönetici açar.
+
+## Yedek
+
+`yedek` servisi her gün veritabanının tamamını (belgeler dahil) proje klasöründeki `yedekler/` içine alır, 14 günden eskileri siler. Klasör depoya girmez; içinde öğrenci bilgileri olduğu için paylaşma.
+
+Yedek ancak `anahtarlar` birimiyle birlikte işe yarar: TC'ler ve belgeler şifrelidir. Anahtarları bir kez, ayrı bir yere yedekle:
+
+```
+docker compose cp site:/veri ./anahtar-yedegi
+```
+
+Elle yedek almak:
+
+```
+docker compose exec yedek bash /yedek.sh bir-kez
+```
+
+Geri yüklemek (dosya adını değiştir; şimdiki verilerin yerine geçer):
+
+```
+docker compose stop site
+docker compose exec yedek pg_restore -h veritabani -U sys -d sys --clean --if-exists --no-owner /yedekler/sys-20270101-030000.dump
+docker compose start site
+```
+
 ## Belge denetiminin sınırları
 
 Eşikler yalnızca **bilgisayarda üretilmiş** imza, kaşe ve taramalarla ayarlandı. Gerçek taramalarla ölçülmeden başarım oranı verilmemeli.
@@ -169,24 +232,14 @@ python denetim/ornekler/defter.py staj-defteri-sayfasi.pdf ornek-defter.pdf --im
 
 Servis imzanın **kime ait olduğunu** ya da ıslak olup olmadığını kanıtlayamaz; yalnızca yerinde imza ve kaşe olup olmadığına bakar.
 
-## İsteğe bağlı dil modeli
+## Dil modelinin kullanıldığı yerler
 
-Firmanın alanının uygunluğuna normalde anahtar sözcüklerle bakılır. Bilgisayarında Ollama varsa `.env` dosyasına şunları yazıp yeniden başlat:
+- **Form ön kontrolü:** öğrenci imzası, yetkili imzası ve kaşe için var, yok ya da emin değilim der. Tek başına başvuru reddetmez.
+- **Soru cevap:** önce komisyonun onayladığı benzer soruya, sonra hazır yanıtlara bakılır. Yetmezse model yalnızca bölümün belgelerinden yanıtlar; yanıt "yapay zekâ" diye işaretlenir ve komisyona kontrole düşer.
+- **Defter özeti ve firma alanı:** komisyona yardımcı bilgi; kişisel bilgiler metinden önce gizlenir.
 
-```
-LLM_ADRESI=http://host.docker.internal:11434/v1
-LLM_MODELI=qwen2.5:7b
-```
-
-Chatbotun farklı cümlelerle sorulan soruları daha iyi bulması için bir anlam modeli de eklenebilir (`ollama pull bge-m3`):
-
-```
-GOMME_MODELI=bge-m3
-```
-
-Chatbot modele numaraları ve adı gizlenmiş soruyu gönderir. Model çalışmazsa kendi hazır yanıtlarına döner.
-
-Firma denetiminde modele yalnızca faaliyet alanı gönderilir. Komut metni yönetici panelindeki "Belge denetimi" sayfasından değişir.
+Farklı cümlelerle sorulan soruları daha iyi bulmak için isteğe bağlı bir anlam modeli eklenebilir: `ollama pull bge-m3`, `.env` içine `GOMME_MODELI=bge-m3`.
+Komut metinleri yönetici panelindeki "Belge denetimi" sayfasından değişir.
 
 ## Klasörler
 

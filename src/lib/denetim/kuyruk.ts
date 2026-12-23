@@ -6,7 +6,8 @@ import { TUR_ADI } from "../durum";
 import { dosyaCoz } from "../sifreleme";
 import { bugun, gunden } from "../tarih";
 import { belgeSonuclariniEkle, bilgiKurallari, karar } from "./kurallar";
-import { belgeyiOku, firmaAlani } from "./servis";
+import { onKontrolSonucu } from "./on-kontrol";
+import { belgeKurallari, belgeyiOku, firmaAlani } from "./servis";
 
 const EN_FAZLA_DENEME = 3;
 
@@ -33,11 +34,12 @@ async function denetle(basvuruId: string) {
   let s = { ...bilgiKurallari(d.veri, d.bulgular, Number(bugun().slice(0, 4))), firma_alani: alan };
   for (const { tur, belge } of d.gerekenler) {
     if (!belge || !b.bitis) throw new Error("Denetlenecek belge yok");
+    const model = await onKontrolSonucu(belge.id);
     const icerik = await db.belgeIcerigi.findUniqueOrThrow({ where: { belgeId: belge.id } });
-    s = belgeSonuclariniEkle(s, tur, await belgeyiOku({
+    s = belgeSonuclariniEkle(s, tur, belgeKurallari(await belgeyiOku({
       tur, veri: dosyaCoz(icerik.veriSifreli, belge.id), mime: belge.mimeTuru, yuklendi: belge.yuklendi, basvuru: d.veri, bitis: gunden(b.bitis),
       revizyon: sablonlar.find((x) => x.kod === tur)?.revizyonNo ?? null,
-    })) as typeof s;
+    }), model, d.veri, tur, belge.yuklendi)) as typeof s;
   }
   return karar(tanimlar, s);
 }
@@ -51,7 +53,9 @@ const eksikleriYaz = async (satirlar: { kuralNo: number; durum: string }[]) => {
 async function sonuclandir(id: string, basvuruId: string, sonuc: Awaited<ReturnType<typeof denetle>>, hata?: string) {
   const eksikler = sonuc?.geriDonsun ? await eksikleriYaz(sonuc.satirlar) : "";
   await db.$transaction(async (tx) => {
-    await tx.belgeDenetimi.update({ where: { id }, data: { durum: hata ? "HATA" : "TAMAMLANDI", hata, bitti: new Date() } });
+    // Öğrenci bu sırada başvurusunu geri çektiyse denetim kaydı silinmiştir; sonucu kullanılmaz.
+    const kayit = await tx.belgeDenetimi.updateMany({ where: { id }, data: { durum: hata ? "HATA" : "TAMAMLANDI", hata, bitti: new Date() } });
+    if (!kayit.count) return;
     if (sonuc) {
       await tx.kuralSonucu.deleteMany({ where: { denetimId: id } });
       await tx.kuralSonucu.createMany({ data: sonuc.satirlar.map((x) => ({ ...x, denetimId: id })) });
@@ -90,7 +94,7 @@ export async function denetimleriIsle() {
         console.error(`Denetim başarısız (${is.deneme}. deneme):`, neden);
         // Servis çalışmıyor diye öğrenci bekletilmez: son denemeden sonra komisyon elle inceler.
         if (is.deneme >= EN_FAZLA_DENEME) await sonuclandir(is.id, is.basvuruId, null, neden.slice(0, 300));
-        else await db.belgeDenetimi.update({ where: { id: is.id }, data: { durum: "BEKLIYOR" } });
+        else await db.belgeDenetimi.updateMany({ where: { id: is.id }, data: { durum: "BEKLIYOR" } });
       }
     }
   } finally {

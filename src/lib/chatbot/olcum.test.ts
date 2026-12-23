@@ -5,7 +5,7 @@ import { birlesikPuan, kapsam, kararVer, SozcukDizini, yerelVektor } from "./met
 import { AYAR_SORULARI, ESKI_SINAMA, IKINCI_SINAMA, SINAMA_SORULARI } from "./olcum";
 
 const a = new Map(ayarVerileri.map((x) => [x.anahtar, x.deger]));
-const k = { isgunu: 20, oncedenGun: 20, yazBaslangic: "06-01", yazSon: "07-15", donemIciSonGun: 10, haftalikEnAz: 3, pazartesiBaslar: true, yarimGunSayilir: true };
+const k = { isgunu: 20, oncedenGun: 20, yazBaslangic: "06-01", yazSon: "07-15", yazEkGun: 1, donemIciSonGun: 10, haftalikEnAz: 3, pazartesiBaslar: true, yarimGunSayilir: true };
 const taban = bilgiTabani(k, a);
 const vektorler = taban.flatMap((b) => [b.baslik, ...b.sorular].map((s) => ({ anahtar: b.anahtar, v: yerelVektor(s) })));
 

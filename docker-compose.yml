@@ -39,17 +39,34 @@ services:
       ILK_YONETICI_EPOSTA: "${ILK_YONETICI_EPOSTA:-}"
       DENETIM_ADRESI: http://denetim:8000
       SERVIS_ANAHTARI: "${SERVIS_ANAHTARI:-yalnizca-deneme-icin-anahtar}"
-      # İsteğe bağlı dil modeli (OpenAI uyumlu). Örnek: http://host.docker.internal:11434/v1
-      LLM_ADRESI: "${LLM_ADRESI:-}"
-      LLM_MODELI: "${LLM_MODELI:-}"
+      # Soru yanıtlayan ve defter özetleyen dil modeli; belgeye bakan modelle aynıdır. Kapatmak için: LLM_ADRESI=kapali
+      LLM_ADRESI: "${LLM_ADRESI:-http://host.docker.internal:11434/v1}"
+      LLM_MODELI: "${LLM_MODELI:-qwen3-vl:4b-instruct}"
       LLM_ANAHTARI: "${LLM_ANAHTARI:-}"
+      # Belgeye bakan görsel dil modeli. Bu bilgisayardaki Ollama'da çalışır; görüntü dışarı çıkmaz.
+      # Hazırlık: ollama pull qwen3-vl:4b-instruct     Kapatmak için: GORSEL_ADRESI=kapali
+      GORSEL_ADRESI: "${GORSEL_ADRESI:-http://host.docker.internal:11434/v1}"
+      GORSEL_MODELI: "${GORSEL_MODELI:-qwen3-vl:4b-instruct}"
       SMTP_ADRESI: "${SMTP_ADRESI:-smtp://posta:1025}"
       POSTA_GONDEREN: "${POSTA_GONDEREN:-Staj Yönetim Sistemi <sys@ornek.test>}"
       SITE_ADRESI: "${SITE_ADRESI:-http://localhost:3000}" # bildirimlerdeki bağlantılar için; yönetici panelinden de değişir
       GOMME_MODELI: "${GOMME_MODELI:-}" # isteğe bağlı anlam modeli, örnek: bge-m3
+      KAYIT_EPOSTA_ALANI: "${KAYIT_EPOSTA_ALANI:-balikesir.edu.tr}" # üyelikte kabul edilen e-posta alanları, virgülle ayrılır
       CEREZ_GUVENLI: "${CEREZ_GUVENLI:-0}"
     ports: ["127.0.0.1:3000:3000"] # yalnızca bu bilgisayardan açılır
+    extra_hosts: ["host.docker.internal:host-gateway"]
     volumes: [anahtarlar:/veri]
+    restart: unless-stopped
+
+  # Her gün veritabanının yedeğini bu klasördeki yedekler/ içine alır; 14 günden eskileri siler.
+  yedek:
+    image: pgvector/pgvector:pg16
+    depends_on:
+      veritabani: { condition: service_healthy }
+    environment: { PGPASSWORD: sys }
+    networks: [ic]
+    volumes: ["./yedekler:/yedekler", "./scripts/yedek.sh:/yedek.sh:ro"]
+    entrypoint: ["bash", "/yedek.sh"]
     restart: unless-stopped
 
 networks:

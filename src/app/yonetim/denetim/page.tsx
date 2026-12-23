@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { Form, Gonder } from "@/components/form";
 import { Baslik } from "@/components/kabuk";
 import { db } from "@/lib/db";
+import { dilModeliVar } from "@/lib/denetim/dil-modeli";
+import { gorselModelDurumu, type ModelDurumu } from "@/lib/denetim/gorsel-model";
 import { rolGerekli } from "@/lib/oturum";
 import { istemKaydet, kuralDegistir } from "../islemler";
 
@@ -10,14 +12,27 @@ export const metadata: Metadata = { title: "Belge denetimi" };
 const GRUPLAR = { BELGE: "Belge", OGRENCI: "Öğrencinin", FIRMA: "Staj yapılan yerin", YETKILI: "İşveren veya yetkilinin", ONAY: "Öğrencinin onayı", TARIH: "Tarihler", EK: "Ek kontroller" };
 const yontemler = (yapayZeka: boolean) => ({ KOD: "Kesin kural", OCR: "Metin okuma", GORUNTU: "Görüntü işleme", YAPAY_ZEKA: yapayZeka ? "Yapay zekâ" : "Anahtar sözcük" });
 
+function gorselYazi({ durum, model }: ModelDurumu) {
+  if (durum === "hazir") return `Hazır: ${model}`;
+  if (durum === "model_yok") return `Ollama çalışıyor ama model indirilmemiş. Terminalde çalıştır: ollama pull ${model}`;
+  if (durum === "kapali") return "Ollama'ya ulaşılamıyor. Ollama uygulamasını aç, sonra bu sayfayı yenile.";
+  if (durum === "disarida") return "Ayarlanan adres yerel değil. Belge görüntüleri dışarı gönderilmediği için model kullanılmıyor.";
+  return "Kapalı. Kaşe ve imzaya yalnızca görüntü ölçümüyle bakılıyor.";
+}
+
 export default async function Denetim() {
   await rolGerekli("YONETICI");
-  const [kurallar, istemler] = await Promise.all([db.denetimKurali.findMany({ orderBy: { no: "asc" } }), db.istemSablonu.findMany({ orderBy: { kod: "asc" } })]);
-  const yapayZeka = !!process.env.LLM_ADRESI;
+  const [gorsel, kurallar, istemler] = await Promise.all([gorselModelDurumu(), db.denetimKurali.findMany({ orderBy: { no: "asc" } }), db.istemSablonu.findMany({ orderBy: { kod: "asc" } })]);
+  const yapayZeka = dilModeliVar();
   const YONTEMLER = yontemler(yapayZeka);
   return (
     <>
       <Baslik aciklama="0-26 arası numaralar komisyonun denetim kuralları belgesindeki maddelerdir; 101 ve sonrası ek kontrollerdir. Kapattığın kurala yeni denetimlerde bakılmaz.">Belge denetimi</Baslik>
+      <section className="sayfa mb-8 p-5">
+        <h2 className="text-xl">Görsel yapay zekâ modeli</h2>
+        <p className="mt-1 max-w-2xl"><span aria-hidden className={`mr-2 inline-block size-2.5 rounded-full ${gorsel.durum === "hazir" ? "bg-yesil" : "bg-kase"}`} />{gorselYazi(gorsel)}</p>
+        <p className="ipucu mt-1 max-w-2xl">Kaşeye, imzalara, onay tarihine, form başlığına ve firma bilgilerine bakar (madde 0, 9-11, 13, 14, 19-22, 25). Belgeler bu bilgisayardan dışarı gönderilmez.</p>
+      </section>
       {(Object.keys(GRUPLAR) as (keyof typeof GRUPLAR)[]).map((g) => (
         <section key={g} className="mb-8">
           <h2 className="mb-3 text-xl">{GRUPLAR[g]}</h2>
