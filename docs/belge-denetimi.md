@@ -1,0 +1,64 @@
+# Belge denetimi ve yapay zekâ
+
+[README'ye dön](../README.md)
+
+## Denetim nasıl çalışır
+
+1. Öğrenci imzalı taramayı yükler. Görsel dil modeli açıksa imza, kaşe, onay tarihi ve form başlığı için ön kontrol yapar.
+2. Başvuru gönderilince `denetim/` servisi (FastAPI, Tesseract, OpenCV) formu okur. İnternete çıkmaz, dosya saklamaz.
+3. Belge 25 maddeye göre denetlenir. Maddeler ve numaraları staj komisyonunun "EK-1 Denetim Kuralları" belgesindendir (17.10.2026, sürüm 1). 101 ve sonrası ek kontrollerdir. Dönem içi formda (EK-1A) da aynı maddelere bakılır.
+4. Kesin eksikte başvuru nedeniyle birlikte öğrenciye döner. Emin olunamayan durum komisyona uyarı olarak gider. Yapay zekâ kendi başına başvuru reddetmez.
+
+Öğrenci denetimin yanıldığını düşünürse "Belgem doğru, komisyon incelesin" diyebilir. Servis çalışmıyorsa başvuru üç denemeden sonra denetimsiz komisyona geçer.
+Maddeler yönetici panelindeki "Belge denetimi" sayfasından açılıp kapatılır.
+
+## Belge denetiminin sınırları
+
+Eşikler yalnızca **bilgisayarda üretilmiş** imza, kaşe ve taramalarla ayarlandı. Gerçek taramalarla ölçülmeden başarım oranı verilmemeli.
+Ölçümü tekrarlamak için (LibreOffice gerekir):
+
+```
+npx tsx denetim/ornekler/formlar.ts ornek-formlar
+cd ornek-formlar && soffice --headless --convert-to pdf *.docx && cd ..
+python denetim/ornekler/tara.py ornek-formlar ornek-taramalar 120
+python denetim/ornekler/olc.py ornek-taramalar
+```
+
+Defter teslimini denemek için uydurma bir defter üretmek (Docker gerekmez, Python paketleri gerekir):
+
+```
+soffice --headless --convert-to pdf public/belgeler/staj-defteri-sayfasi.docx
+python denetim/ornekler/defter.py staj-defteri-sayfasi.pdf ornek-defter.pdf --imzasiz 5,12 --kopya 16 --vlog https://ornek.test/vlog
+```
+
+Servis imzanın **kime ait olduğunu** ya da ıslak olup olmadığını kanıtlayamaz; yalnızca yerinde imza ve kaşe olup olmadığına bakar.
+
+## Dil modelinin kullanıldığı yerler
+
+- **Form ön kontrolü:** öğrenci imzası, yetkili imzası ve kaşe için var, yok ya da emin değilim der. Tek başına başvuru reddetmez.
+- **Soru cevap:** önce komisyonun onayladığı benzer soruya, sonra hazır yanıtlara bakılır. Yetmezse model yalnızca bölümün belgelerinden yanıtlar; yanıt "yapay zekâ" diye işaretlenir ve komisyona kontrole düşer.
+- **Defter özeti ve firma alanı:** komisyona yardımcı bilgi; kişisel bilgiler metinden önce gizlenir.
+
+Farklı cümlelerle sorulan soruları daha iyi bulmak için isteğe bağlı bir anlam modeli eklenebilir: `ollama pull bge-m3`, `.env` içine `GOMME_MODELI=bge-m3`.
+Komut metinleri yönetici panelindeki "Belge denetimi" sayfasından değişir.
+
+## Defter okuma
+
+Sistem teslim edilen defterde günlük sayfaları sayar; imzasız, tarihsiz ve birbirinin kopyası sayfaları bulur, vlog karekoduna bakar.
+
+Dil modeli bağlı değilse özet defterin kendi cümlelerinden seçilir ve puan yalnızca defterin **biçimini** ölçer.
+Model bağlıysa özeti ve içerik puanını o verir; metindeki adlar, numaralar ve adresler gönderilmeden önce gizlenir.
+Gizleme bilinen adlara dayanır: mentör gibi başka kişilerin adları metinde kalabilir. Bu yüzden bulut yerine yerel model önerilir.
+El yazısı defterler okunamaz; sistem bunu söyler, özet ve puan vermez.
+
+## Staj asistanının başarısı
+
+Ölçüm dil modeli olmadan, geliştirirken yazılmış sorularla yapıldı; gerçek öğrenci sorularıyla henüz yapılmadı.
+
+| Soru seti | Doğrudan doğru | İlk üç öneride | Komisyona yönlendi | Yanlış |
+|---|---|---|---|---|
+| Son sınama, 54 soru | 28 | 19 | 3 | 4 |
+
+Eşik bu sete bakılarak bir kez sıkılaştırıldı, bu yüzden sonuç biraz iyimser olabilir. Doğrudan yanıt oranı %52, şartnamedeki %95 hedefinin altında.
+Dil modeli ve anlam modeli bunu artırabilir, ama gerçek modellerle henüz ölçülmedi. Ölçüm soruları `src/lib/chatbot/olcum.ts` dosyasında.
+

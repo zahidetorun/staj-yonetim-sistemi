@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Günlük veritabanı yedeği. İlk yedek açılışta, sonrakiler 24 saatte bir alınır.
-# Geri yükleme README'de anlatılır. Yedekte öğrenci bilgileri vardır; paylaşma.
+# Geri yükleme docs/yayin-ve-bakim.md dosyasında anlatılır. Yedekte öğrenci bilgileri vardır; paylaşma.
 set -u
 : "${YEDEK_KLASORU:=/yedekler}" "${YEDEK_GUNU:=14}" "${PGHOST:=veritabani}" "${PGUSER:=sys}" "${PGDATABASE:=sys}"
 export PGHOST PGUSER PGDATABASE
