@@ -40,6 +40,8 @@ const MENULER: Record<Rol, MenuOgesi[]> = {
   ],
 };
 
+const BASKANLIK: MenuOgesi = { ad: "Başkanlık", yol: "/komisyon/baskan", simge: "ayar" };
+
 type Kisi = { id: string; ad: string; soyad: string; rol: Rol; baskan?: boolean };
 
 export async function Kabuk({ kullanici: k, children }: { kullanici: Kisi; children: React.ReactNode }) {
@@ -52,7 +54,7 @@ export async function Kabuk({ kullanici: k, children }: { kullanici: Kisi; child
           Staj Yönetim Sistemi
         </Link>
         <nav aria-label="Panel menüsü">
-          <Menu ogeler={[...MENULER[k.rol], { ad: "Bildirimler", yol: "/bildirimler", simge: "zil", sayi: okunmamis }]} />
+          <Menu ogeler={[...MENULER[k.rol], ...(k.rol === "KOMISYON" && k.baskan ? [BASKANLIK] : []), { ad: "Bildirimler", yol: "/bildirimler", simge: "zil", sayi: okunmamis }]} />
         </nav>
         <div className="mt-2 flex gap-1 lg:mt-auto lg:grid lg:pt-6">
           <Link href="/sifre" className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-[#c3cbe8] hover:bg-white/8 hover:text-white focus-visible:outline-white"><Simge ad="kilit" />Şifre değiştir</Link>

@@ -47,6 +47,8 @@ describe("yaz stajı", () => {
   });
   it("gün sayısı girilince bitişi ona göre hesaplar", () => {
     expect(plan({ gunSayisi: 21 }).bitis).toBe("2027-08-03");
+    expect(metinler(plan({ gunSayisi: 25 }), "uyari")).toContain("tam 20 işgünüdür; sen 25");
+    expect(metinler(plan({ gunSayisi: 20 }), "uyari")).toBe("");
     expect(metinler(plan({ gunSayisi: 15 }), "uyari")).toContain("15 gün yazdın");
   });
   it("geç başlayan stajda son başvuru 15 Temmuz'u geçmez", () =>

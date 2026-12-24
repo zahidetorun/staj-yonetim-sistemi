@@ -63,6 +63,17 @@ def test_modele_giden_olcumler():
     assert m["varlik"]["firma_kase"]["durum"] != "GECTI"
 
 
+def test_imza_etikete_yapisik():
+    """İmza "İmza:" yazısına bitişikse OCR ikisini tek sözcük sanabilir; imza yine de eksik sayılmaz."""
+    for tohum in range(1, 9):
+        s, img = tara.sayfa(KLASOR / "kabul0.pdf")
+        r = random.Random(tohum)
+        tara.imzala(img, s, r, False, "Örnek Yazılım", ["ogrenci_imza"])
+        a = min(tara.konumlar(s, "İmza:"), key=lambda k: k[0])
+        tara.bas(img, tara.MAVI, tara.imza(r, 190, 75), a[2] - 8, a[1] - 40)
+        assert durumlar(jpg(img), beklenen())["ogrenci_imza"] != "KALDI", tohum
+
+
 def test_hic_imzalanmamis():
     d = durumlar(jpg(form(eksik=tara.EKSIKLER)), beklenen())
     assert (d["ogrenci_imza"], d["firma_imza"], d["firma_kase"], d["onay_tarihi"]) == ("KALDI",) * 4

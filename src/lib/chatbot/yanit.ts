@@ -43,9 +43,18 @@ async function kendiDurumu(soru: string, k: Kisi): Promise<SohbetYaniti | null> 
   return { soruId: null, tur: "yanit", baslik: "Başvurularının durumu", metin, oneriler: [], baglanti: liste[0] ? { ad: "Başvurumu aç", yol: `/ogrenci/basvuru/${liste[0].id}` } : { ad: "Panelime git", yol: "/ogrenci" } };
 }
 
-async function modelIle(soru: string, parcalar: Parca[]): Promise<{ karar: Karar; metin: string; parca?: Parca } | null> {
-  if (!asistanModeliVar() || !parcalar.length) return null;
+/** Modele verilecek bilgiler. Gemini bütün maddeleri okuyabilir; yerel küçük modele yalnızca en yakın birkaçı verilir. */
+async function modelBilgisi(yakinlar: Parca[]): Promise<Parca[]> {
+  if (!geminiVar()) return yakinlar;
+  const kalan = await db.bilgiParcasi.findMany({ where: { anahtar: { notIn: yakinlar.map((p) => p.anahtar) }, NOT: { anahtar: { startsWith: SSS_ONEKI } } }, orderBy: { anahtar: "asc" } });
+  return [...yakinlar, ...kalan];
+}
+
+async function modelIle(soru: string, yakinlar: Parca[]): Promise<{ karar: Karar; metin: string; parca?: Parca } | null> {
+  if (!asistanModeliVar()) return null;
   try {
+    const parcalar = await modelBilgisi(yakinlar);
+    if (!parcalar.length) return null;
     const belge = parcalar.map((p) => `[${p.anahtar}] ${p.baslik}\n${p.metin}`).join("\n\n");
     const y = modelYaniti.parse(await modeleSor("chatbot", `Bilgiler:\n"""\n${belge}\n"""\n\nÖğrencinin sorusu: ${JSON.stringify(soru)}`, geminiVar() ? 30_000 : 90_000));
     if (y.durum === "kapsam_disi") return { karar: "KAPSAM_DISI", metin: "" };
@@ -58,11 +67,8 @@ async function modelIle(soru: string, parcalar: Parca[]): Promise<{ karar: Karar
   }
 }
 
-export async function yanitla(ham: string, k: Kisi): Promise<SohbetYaniti> {
-  const kisisel = await kendiDurumu(ham, k);
-  if (kisisel) return kisisel;
-  // Soruya yazılmış TC, telefon ve ad ne saklanır ne modele gider.
-  const soru = maskele(ham, k ? [k.ad, k.soyad] : []);
+/** Kişisel bilgisi gizlenmiş soruya yanıt seçer; hiçbir şey kaydetmez. scripts/asistan-olc.ts de bunu ölçer. */
+export async function yanitSec(soru: string) {
   const konu = kapsam(soru);
   const { adaylar, esik } = await ara(soru);
   const parcalar = await parcaOku(adaylar.slice(0, 5).map((a) => a.anahtar));
@@ -80,6 +86,15 @@ export async function yanitla(ham: string, k: Kisi): Promise<SohbetYaniti> {
     if (m?.parca) [karar, secilen, metin, yapayZeka] = ["YANIT", m.parca, m.metin, true];
     else if (m) karar = m.karar;
   }
+  return { karar, secilen, metin, yapayZeka, parcalar };
+}
+
+export async function yanitla(ham: string, k: Kisi): Promise<SohbetYaniti> {
+  const kisisel = await kendiDurumu(ham, k);
+  if (kisisel) return kisisel;
+  // Soruya yazılmış TC, telefon ve ad ne saklanır ne modele gider.
+  const soru = maskele(ham, k ? [k.ad, k.soyad] : []);
+  const { karar, secilen, metin, yapayZeka, parcalar } = await yanitSec(soru);
 
   const durum: SoruDurumu = yapayZeka ? "KONTROL_BEKLIYOR" : karar === "YANIT" ? "YANITLANDI" : karar === "KAPSAM_DISI" ? "KAPSAM_DISI" : "YANITSIZ";
   const kayit = await db.$transaction(async (tx) => {

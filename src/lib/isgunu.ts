@@ -104,6 +104,7 @@ export function stajPlanla(g: PlanGirdisi): Plan {
   }
   if (sira < hedef) bitis = null;
   if (hedef < k.isgunu) uyari("staj_tarihleri", `Bir zorunlu staj ${k.isgunu} işgünüdür; sen ${hedef} gün yazdın. Eksik kalan günler ayrıca tamamlanır.`);
+  if (hedef > k.isgunu) uyari("tarih_uygunlugu", `Bir zorunlu staj tam ${k.isgunu} işgünüdür; sen ${hedef} gün yazdın. Komisyon fazla günü kabul etmeyebilir.`);
   if (donem === "DONEM_ICI" && !g.dersleriBitti) {
     const cakisan = (g.dersGunleri ?? []).filter((n) => calisilan.has(n)).map((n) => GUN_ADLARI[n - 1]);
     if (cakisan.length) uyari("tarih_uygunlugu", `Hem dersin hem stajın olan gün var: ${cakisan.join(", ")}. Devam zorunluluğu olan dersin olduğu gün staj yapamazsın.`);

@@ -51,6 +51,7 @@ async function ornekKullanicilar() {
 
   await ekle("Yonca", "Yönetici", "yonetici@ornek.test", "YONETICI");
   const komisyon = await ekle("Kerem", "Komisyon", "komisyon@ornek.test", "KOMISYON");
+  await db.kullanici.create({ data: { ...ortak, ad: "Belgin", soyad: "Başkan", eposta: "baskan@ornek.test", rol: "KOMISYON", baskan: true } });
   const danisman = await ekle("Derya", "Danışman", "danisman@ornek.test", "DANISMAN");
   await ekle("Barış", "Büro", "buro@ornek.test", "BURO");
 

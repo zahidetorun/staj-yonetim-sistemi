@@ -97,9 +97,12 @@ Yalnızca asistana yazılan ve hazır yanıtın yetmediği sorular Google'a gide
 | Öğrenci, başvurusu düzeltmeye dönmüş | ogrenci3@ornek.test |
 | Öğrenci, defter teslim edecek | ogrenci7@ornek.test |
 | Staj komisyonu | komisyon@ornek.test |
+| Komisyon başkanı | baskan@ornek.test |
 | Danışman | danisman@ornek.test |
 | Staj bürosu | buro@ornek.test |
 | Yönetici | yonetici@ornek.test |
+
+Komisyon başkanı, üyelerin yaptıklarına ek olarak staj kurallarını değiştirir ve süre esnetmelerini görür. Var olan kurulumda örnek başkan hesabı eklenmez; yönetici Kullanıcılar sayfasında bir komisyon üyesine "Başkan yap" der.
 
 1. `ogrenci5` ile gir, Staj-I için "Başvuruya başla" de. Dönem içi stajı ve en az 10 gün sonrasından bir pazartesiyi seç. Yaz başvurusu 1 Haziran'dan önce gönderilemez.
 2. Adımları doldur, formu indir, imza ve kaşe ekleyip tara ya da fotoğrafını çek, yükle ve gönder.

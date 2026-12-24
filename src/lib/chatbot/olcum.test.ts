@@ -2,10 +2,10 @@ import { describe, expect, it } from "vitest";
 import { ayarVerileri } from "../../../prisma/veriler";
 import { bilgiTabani } from "./bilgi";
 import { birlesikPuan, kapsam, kararVer, SozcukDizini, yerelVektor } from "./metin";
-import { AYAR_SORULARI, ESKI_SINAMA, IKINCI_SINAMA, SINAMA_SORULARI } from "./olcum";
+import { AYAR_SORULARI, ESKI_SINAMA, IKINCI_SINAMA, KOR_SINAMA, SINAMA_SORULARI, UCUNCU_SINAMA } from "./olcum";
 
 const a = new Map(ayarVerileri.map((x) => [x.anahtar, x.deger]));
-const k = { isgunu: 20, oncedenGun: 20, yazBaslangic: "06-01", yazSon: "07-15", yazEkGun: 1, donemIciSonGun: 10, haftalikEnAz: 3, pazartesiBaslar: true, yarimGunSayilir: true };
+const k = { isgunu: 20, oncedenGun: 10, yazBaslangic: "06-01", yazSon: "07-15", yazEkGun: 1, donemIciSonGun: 10, haftalikEnAz: 3, pazartesiBaslar: true, yarimGunSayilir: false };
 const taban = bilgiTabani(k, a);
 const vektorler = taban.flatMap((b) => [b.baslik, ...b.sorular].map((s) => ({ anahtar: b.anahtar, v: yerelVektor(s) })));
 
@@ -38,11 +38,11 @@ function olc(sorular: [string, string][]) {
 }
 
 describe("chatbot doğruluğu (dil modeli olmadan)", () => {
-  it.each([["ayar", [...AYAR_SORULARI, ...ESKI_SINAMA, ...IKINCI_SINAMA]], ["sınama", SINAMA_SORULARI]] as const)("%s soruları", (ad, sorular) => {
+  it.each([["ayar", [...AYAR_SORULARI, ...ESKI_SINAMA, ...IKINCI_SINAMA, ...SINAMA_SORULARI, ...UCUNCU_SINAMA], 0.9, 0.02], ["kör sınama", KOR_SINAMA, 0.75, 0.1]] as const)("%s soruları", (ad, sorular, enAz, enCokYanlis) => {
     const r = olc([...sorular]);
     console.log(`${ad}: ${r.n} soru, ${r.dogru} doğru, ${r.oneride} öneride, ${r.komisyona} komisyona, ${r.yanlis} yanlış\n${r.ayrinti.join("\n")}`);
-    expect((r.dogru + r.oneride) / r.n).toBeGreaterThanOrEqual(0.8);
-    expect(r.yanlis / r.n).toBeLessThanOrEqual(0.12);
+    expect((r.dogru + r.oneride) / r.n).toBeGreaterThanOrEqual(enAz);
+    expect(r.yanlis / r.n).toBeLessThanOrEqual(enCokYanlis);
   });
   it("anahtarlar tekil, metinler dolu ve ayar yer tutucusu kalmamış", () => {
     expect(new Set(taban.map((b) => b.anahtar)).size).toBe(taban.length);

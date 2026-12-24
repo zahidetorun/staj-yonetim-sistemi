@@ -39,6 +39,13 @@ export async function rolGerekli(...roller: Rol[]) {
   return k;
 }
 
+/** Staj kurallarını değiştirme ve süre esnetmelerini görme yetkisi komisyon başkanındadır. */
+export async function baskanGerekli() {
+  const k = await rolGerekli("KOMISYON");
+  if (!k.baskan) redirect(ROL_BILGISI.KOMISYON.yol);
+  return k;
+}
+
 export async function istekIp() {
   const h = await headers();
   return h.get("x-forwarded-for")?.split(",")[0].trim().slice(0, 64) || "bilinmiyor";

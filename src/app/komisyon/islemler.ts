@@ -7,7 +7,7 @@ import { KAPSAMLAR, type Kapsam } from "@/lib/basvuru";
 import { basvuruOku, veriyeCevir } from "@/lib/basvuru-kaydi";
 import { bildir, roleBildir } from "@/lib/bildirim";
 import { db } from "@/lib/db";
-import { ONAY_SONRASI, TALEP_ADI, talepEdilebilir, TUR_ADI } from "@/lib/durum";
+import { ESNETME_ISLEMLERI, ONAY_SONRASI, TALEP_ADI, talepEdilebilir, TUR_ADI } from "@/lib/durum";
 import type { FormDurumu } from "@/lib/form";
 import { ek3Uret, gonderilebilirler } from "@/lib/gonderim";
 import { gerekceIster, stajPlanla } from "@/lib/isgunu";
@@ -73,7 +73,7 @@ export async function sureEsnet(id: string, esnet: boolean, _: FormDurumu): Prom
   const k = await rolGerekli("KOMISYON");
   const { count } = await db.stajBasvurusu.updateMany({ where: { id, sureEsnetildi: esnet ? null : { not: null } }, data: { sureEsnetildi: esnet ? new Date() : null } });
   if (!count) return { hata: "Bu başvurunun durumu değişmiş. Sayfayı yenile." };
-  await kaydet(k.id, esnet ? "Başvuru süresi esnetildi" : "Süre esnetmesi geri alındı", id);
+  await kaydet(k.id, ESNETME_ISLEMLERI[esnet ? 0 : 1], id);
   revalidatePath("/komisyon", "layout");
   return { tamam: esnet ? "Süre bu başvuru için esnetildi. Öğrenciye bilgi gitmez." : "Esnetme geri alındı." };
 }
@@ -86,7 +86,7 @@ export async function numarayaSureEsnet(_: FormDurumu, veri: FormData): Promise<
   const liste = await db.stajBasvurusu.findMany({ where: { ogrenci: { ogrenciNo: no }, durum: { in: ["TASLAK", "DUZELTME_GEREKLI"] }, sureEsnetildi: null }, select: { id: true } });
   if (!liste.length) return { hata: "Bu numaranın bekleyen bir taslağı yok. Öğrenci önce başvurusunu taslak olarak kaydetmeli." };
   await db.stajBasvurusu.updateMany({ where: { id: { in: liste.map((b) => b.id) } }, data: { sureEsnetildi: new Date() } });
-  for (const b of liste) await kaydet(k.id, "Başvuru süresi esnetildi", b.id);
+  for (const b of liste) await kaydet(k.id, ESNETME_ISLEMLERI[0], b.id);
   return { tamam: `${liste.length} taslak için süre esnetildi. Öğrenciye bilgi gitmez; başvurusunu gönderebilir.` };
 }
 

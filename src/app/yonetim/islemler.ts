@@ -74,7 +74,7 @@ export async function etkinlikDegistir(id: string, aktif: boolean, _: FormDurumu
   return null;
 }
 
-/** Başkanlık şimdilik yalnızca unvandır; aynı anda bir kişi başkan olur. */
+/** Başkan, üyelerin yetkilerine ek olarak staj kurallarını değiştirir ve süre esnetmelerini görür. Aynı anda bir kişi başkan olur. */
 export async function baskanYap(id: string, baskan: boolean, _: FormDurumu): Promise<FormDurumu> {
   const y = await rolGerekli("YONETICI");
   const oldu = await db.$transaction(async (tx) => {
@@ -124,7 +124,8 @@ const sayiAraliklari: Record<string, [number, number]> = {
 };
 
 export async function ayarlariKaydet(_: FormDurumu, veri: FormData): Promise<FormDurumu> {
-  const y = await rolGerekli("YONETICI");
+  const y = await rolGerekli("YONETICI", "KOMISYON");
+  if (y.rol === "KOMISYON" && !y.baskan) return { hata: "Staj kurallarını yalnızca komisyon başkanı değiştirebilir." };
   const kayitli = await db.ayar.findMany();
   const degisen: { anahtar: string; deger: string; eski: string }[] = [];
   for (const a of kayitli) {
@@ -143,7 +144,7 @@ export async function ayarlariKaydet(_: FormDurumu, veri: FormData): Promise<For
 
   await db.$transaction(degisen.map((d) => db.ayar.update({ where: { anahtar: d.anahtar }, data: { deger: d.deger } })));
   for (const d of degisen) await kaydet(y.id, "Ayar değiştirildi", d.anahtar, `${d.eski} > ${d.deger}`);
-  revalidatePath("/yonetim/ayarlar");
+  for (const yol of ["/yonetim/ayarlar", "/komisyon/baskan"]) revalidatePath(yol);
   // Chatbot yanıtlarındaki sayı ve tarihler de güncellensin.
   after(() => bilgiyiEsitle());
   return { tamam: `${degisen.length} ayar kaydedildi.` };

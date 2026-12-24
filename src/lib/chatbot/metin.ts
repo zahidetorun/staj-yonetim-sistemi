@@ -22,9 +22,9 @@ const ESANLAM: [RegExp, string][] = [
   [/^(muaf|saydir|sayil)/, "sayil"], [/^(basla)/, "basla"], [/^(bitir|bitis|biter|bitin|bitti|bitiy)/, "bitis"], [/^(gonullu|istege)/, "gonullu"], [/^(muhendis)/, "muhendis"], [/^(cumartes)/, "cumartesi"],
   [/^(karekod|qr)/, "karekod"], [/^(hasta|rapor|devamsiz|gidemed|gelemed)/, "devamsiz"], [/^(bol(un|me|ebi|sem)|parca)/, "bolme"], [/^(yerin|yeri$|yer$|yerim)/, "yer"],
   [/^(ocak|subat|mart|nisan|mayis|haziran|temmuz|agustos|eylul|ekim|kasim|aralik)/, "hangiay"], [/^(jpg|jpeg|png|pdf|word|docx|dosya|boyut)/, "dosya"], [/^(studyo|banka|belediy|hastan|okul$|otel|magaza)/, "firma"],
-  [/^(ekstra|fazladan|ucuncu)/, "gonullu"], [/^(sehir|uzakta|baska sehir)/, "uzakta"], [/^(sure|suren|suruyo|surec)/, "sure"], [/^(musteri|patron|yetkili|sorumlu)/, "sorumlu"], [/^(mail|eposta|iletis|ulas|mesaj|telefonu)/, "iletisim"], [/^(unut|hatirla)/, "unut"], [/^(kilit|bloke|giris|giremi|girem)/, "giris"], [/^(gitmede|sahte|naylon|gostermelik)/, "sahte"], [/^(fotogr|telefond|cekti|cekip)/, "foto"],
+  [/^(ekstra|fazladan|ucuncu)/, "gonullu"], [/^(sehir|uzakta|baska sehir)/, "uzakta"], [/^(sure|suren|suruyo|surec)/, "sure"], [/^(musteri|patron|yetkili|sorumlu)/, "sorumlu"], [/^(mail|eposta|iletis|ulas|mesaj|telefonu)/, "iletisim"], [/^(sifre|parola)/, "sifre"], [/^(unut|hatirla)/, "unut"], [/^(kilit|bloke|giris|giremi|girem)/, "giris"], [/^(gitmede|sahte|naylon|gostermelik)/, "sahte"], [/^(fotogr|telefond|cekti|cekip)/, "foto"],
   [/^(imza)/, "imza"], [/^(onay)/, "onay"], [/^(pazartesi|sali|carsamb|persemb|cuma)$/, "haftagunu"], [/^(acil(i|a)|ac(ik|il)$)/, "acilis"], [/^(zorunl|mecbur)/, "zorunlu"], [/^(anlasm|bulur|bulam|bulmak|bulma|buluy|ayarl)/, "bulma"],
-  [/^(kargo|posta|gonder)/, "gonder"], [/^(mezun)/, "mezun"], [/^(itiraz)/, "itiraz"], [/^(gec$|gecik|yetis)/, "gecikme"], [/^(kal(di|mis|an)$)/, "kaldi"],
+  [/^(kargo|kurye|posta|gonder|yolla)/, "gonder"], [/^(mezun)/, "mezun"], [/^(itiraz)/, "itiraz"], [/^(gec$|gecik|yetis)/, "gecikme"], [/^(kal(di|mis|an)$)/, "kaldi"],
 ];
 // Her soruda geçtiği için ayırt etmeyen kökler
 const HAFIF: Record<string, number> = { staj: 0.12, stajy: 0.3, gun: 0.45, zaman: 0.45, tarih: 0.5, yap: 0.2, kac: 0.5, belge: 0.8 };
@@ -63,16 +63,16 @@ export function yerelVektor(metin: string): number[] {
   return boy ? v.map((x) => x / boy) : v;
 }
 
-const STAJ_IZI = /\b(staj|sifre|hesab|onay|form|vlog|video|tatil|bayram|teslim|bildirge|4a\b|jpg|png|pdf|belge|evrak|denetim|imza|stajy|intern|firma|sirket|isyer|sgk|sigort|sicil|vlog|kase|komisyon|defter|ek ?-?[123]a?\b|kabul form|obs|muhendis|isgun|basvur)/;
+const STAJ_IZI = /\b(staj|dosya|tara(dig|ma)|yukle|zarf|dogrulama|uyelik|parola|sifre|hesab|onay|form|vlog|video|tatil|bayram|teslim|bildirge|4a\b|jpg|png|pdf|belge|evrak|denetim|imza|stajy|intern|firma|sirket|isyer|sgk|sigort|sicil|vlog|kase|komisyon|defter|ek ?-?[123]a?\b|kabul form|obs|muhendis|isgun|basvur)/;
 // Öğrenci işlerinin staj dışı konuları
 const DIS_IZI =
-  /\b(ders (kaydi|kayit|secim|program|notu|icerig)|kayit yenile|kayit dondur|harc|burs|kyk|yurt(ta|lar|un)?\b(?! ?dis)|yemekhane|yemek|kutuphane|transkript|not ortalama|gano|agno|cap\b|cift anadal|yan dal|erasmus (basvuru|hibe|puan)|diploma|mezuniyet toren|kimlik kart|ogrenci belge|hava|mac\b|fikra|siir|sarki|film|doviz|dolar|borsa|bitcoin|odev|proje odev|python|javascript|kod yaz|cevir|tarif|siyaset|secim\b|cumhurbaskan|servis saat|otobus|(final|vize)(ler)? (ne|tarih|sonuc|not)|sinav(lar\w*|i)? (ne zaman|tarih|program|sonuc|yer)|butunleme(ler)? ne zaman|akademik takvim|okul ne zaman|ders(ler)? ne zaman|kulup|oryantasyon|pasaport|askerlik|tecil|spor salonu|wifi|internet sifre)/;
+  /\b(ders (kaydi|kayit|secim|program|notu|icerig)|kayit yenile|kayit dondur|harc|burs|kyk|yurt(ta|lar|un)?\b(?! ?dis)|yemekhane|yemek|kutuphane|transkript|not ortalama|gano|agno|cap\b|cift anadal|yan dal|erasmus (basvuru|hibe|puan)|diploma|mezuniyet toren|kimlik kart|ogrenci belge|(burs|harc)(u|um|imi?|ini|lar)\b|secmeli|kampus|mazeret sinav|tek ders|(yaz okulu|okul|yurt) ucret|hava|mac\b|hikaye|roman|sarki|muzik|saat kac|gunlerden|(hastane|eczane|market|durak)\w* nerede|fikra|siir|sarki|film|doviz|dolar|borsa|bitcoin|odev|proje odev|python|javascript|kod yaz|cevir|tarif|siyaset|secim\b|cumhurbaskan|servis saat|otobus|(final|vize)(ler)? (ne|tarih|sonuc|not)|sinav(lar\w*|i)? (ne zaman|tarih|program|sonuc|yer)|butunleme(ler)? ne zaman|akademik takvim|okul ne zaman|ders(ler)? ne zaman|kulup|oryantasyon|pasaport|askerlik|tecil|spor salonu|wifi|internet sifre)/;
 
 export type Kapsam = "staj" | "disi" | "belirsiz";
 export function kapsam(soru: string): Kapsam {
   const s = sade(soru);
   const staj = STAJ_IZI.test(s);
-  if (DIS_IZI.test(s) && !/\bstaj/.test(s)) return "disi";
+  if (DIS_IZI.test(s) && !/\b(staj|firma|sirket|isyer|is yer)/.test(s)) return "disi";
   return staj ? "staj" : "belirsiz";
 }
 
@@ -111,7 +111,9 @@ export class SozcukDizini {
       if (s.has(t)) var_ += a;
       else if (m.has(t)) var_ += 0.65 * a;
     }
-    return toplam ? var_ / toplam : 0;
+    // Yalnızca "gün", "zaman" gibi her soruda geçen sözcüklerden oluşan soru hiçbir konuyu belirtmez.
+    const anlam = [...new Set(kokler(soru))].reduce((t, w) => t + (HAFIF[w] ?? 1), 0);
+    return toplam ? (var_ / toplam) * Math.min(1, anlam / 0.6) : 0;
   }
 }
 
@@ -125,7 +127,9 @@ type Esik = { kesin: number; olasi: number; oneri: number; fark: number };
 /** `ikinci`: ikinci sıradaki konunun puanı. İki konu başa başsa ve puan yüksek değilse yanıt yerine seçenek sunulur. */
 export function kararVer(puan: number, ikinci: number, k: Kapsam, esik: Esik = ESIK.yerel): Karar {
   if (k === "disi") return "KAPSAM_DISI";
-  if (puan >= esik.kesin || (k === "staj" && puan >= esik.olasi && puan - ikinci >= esik.fark)) return "YANIT";
+  const onde = puan - ikinci;
+  // Puan orta düzeyde olsa da öteki konuların açıkça önündeki konu yanıtlanır.
+  if (puan >= esik.kesin || (k === "staj" && ((puan >= esik.olasi && onde >= esik.fark) || (puan >= esik.oneri + 0.03 && onde >= 2 * esik.fark)))) return "YANIT";
   // Konusu belirsiz ama bilgi tabanına yakın soru reddedilmez; benzer konular önerilir.
   return k === "staj" || puan >= esik.oneri ? "BILMIYOR" : "KAPSAM_DISI";
 }

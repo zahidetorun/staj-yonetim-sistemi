@@ -397,6 +397,6 @@ def firma_imzasi(m: alanlar.Murekkep) -> str:
 def firma_kasesi(m: alanlar.Murekkep, ek2: bool) -> str:
     if m.harf >= 8:
         return "VAR"
-    if m.miktar < 250 or (not ek2 and m.harf <= 4 and m.diger < 450):
+    if m.miktar < 250 or (not ek2 and m.harf <= 4 and m.diger < 300):
         return "YOK"
     return "BELIRSIZ"

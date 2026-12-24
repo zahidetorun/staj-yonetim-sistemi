@@ -60,6 +60,9 @@ def yerleri_bul(s: Sayfa, ek2: bool) -> dict[str, list[Kutu]]:
         t = max(tarih, key=lambda e: e[2]) if tarih else None
         if i is None and t:  # imza, etiketin üstüne taşmışsa yeri tarihe göre hesapla
             i = (0, t[1] + int(g * 0.16), t[2], t[1] + int(g * 0.195), t[4])
+        if i and i[3] - i[1] > g * 0.045:  # OCR imzayı etiketin devamı sanmış: etiketin kendi genişliği kadarını al
+            y0, y1 = (t[2], t[4]) if t else (i[4] - int(g * 0.015), i[4])
+            i = (i[0], i[1], y0, i[1] + int(g * 0.037), y1)
         if i:
             ekle("ogrenci_imza", i[3] + 3, i[2] - 52, sag, i[4] + 14)
             if t:

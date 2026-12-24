@@ -28,3 +28,6 @@ export const TALEP_DURUMU = { BEKLIYOR: "Komisyonun kararı bekleniyor", KABUL: 
 /** Onaydan sonra staj bitene kadar iptal, staj başlayana kadar tarih değişikliği istenebilir. */
 export const talepEdilebilir = (tur: keyof typeof TALEP_ADI, d: Durum) =>
   (["ONAYLANDI", "BUROYA_ILETILDI", "SGK_TAMAM", ...(tur === "IPTAL" ? ["STAJDA"] : [])] as string[]).includes(d);
+
+/** Süre esnetmenin erişim kaydındaki adları; başkanlık sayfası bunlara göre süzer. */
+export const ESNETME_ISLEMLERI = ["Başvuru süresi esnetildi", "Süre esnetmesi geri alındı"] as const;
