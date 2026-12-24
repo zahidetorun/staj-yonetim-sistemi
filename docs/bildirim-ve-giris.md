@@ -14,7 +14,7 @@ Aynı jetonu aynı anda iki ayrı kurulumda kullanma; Telegram mesajları yalnı
 
 Yönetici "Bildirim kanalları" sayfasından posta sunucusunu girer. O ana kadar postalar <http://localhost:8025> adresindeki sahte kutuya düşer. Kaydederken sunucuya bağlanılıp oturum açılır; olmazsa ayar kaydedilmez.
 
-Kişisel Gmail ile: sunucu `smtp.gmail.com`, port `587`, kullanıcı adı ve gönderen adresi Gmail adresin, şifre ise hesap şifresi değil [uygulama şifresi](https://myaccount.google.com/apppasswords) (2 Adımlı Doğrulama açık olmalı). Kişisel Gmail günde en çok [500 posta](https://support.google.com/mail/answer/22839?hl=tr) gönderir; sınır dolarsa kod da gitmez. Gerçek kullanımda okulun bilgi işleminden bir posta hesabı istemek daha doğrudur.
+Kişisel Gmail ile iki alan yeter: Gmail adresin ve [uygulama şifresi](https://myaccount.google.com/apppasswords) (hesap şifresi değil; 2 Adımlı Doğrulama açık olmalı). Kişisel Gmail günde en çok [500 posta](https://support.google.com/mail/answer/22839?hl=tr) gönderir; sınır dolarsa kod da gitmez. Gerçek kullanımda okulun bilgi işleminden bir posta hesabı istemek daha doğrudur.
 
 Gerçek sunucu bağlıyken `.test` ile biten örnek adreslere posta gönderilmez.
 

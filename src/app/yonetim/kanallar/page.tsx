@@ -8,7 +8,7 @@ import { db } from "@/lib/db";
 import { geriAdresi, microsoftAyari } from "@/lib/microsoft";
 import { rolGerekli } from "@/lib/oturum";
 import { zamanYaz } from "@/lib/tarih";
-import { denemePostasi, microsoftKaydet, microsoftSil, siteKaydet, smtpKaydet, smtpSifirla, teamsKaydet, teamsSil, telegramKaydet, telegramSil } from "./islemler";
+import { denemePostasi, gmailKaydet, microsoftKaydet, microsoftSil, siteKaydet, smtpKaydet, smtpSifirla, teamsKaydet, teamsSil, telegramKaydet, telegramSil } from "./islemler";
 
 export const metadata: Metadata = { title: "Bildirim kanalları" };
 const KANALLAR = { EPOSTA: "E-posta", TELEGRAM: "Telegram", PUSH: "Cihaz bildirimi", TEAMS: "Teams" } as const;
@@ -46,7 +46,14 @@ export default async function Kanallar() {
 
         <section className="sayfa p-5">
           <h2 className="text-xl">E-posta</h2>
-          <p className="ipucu mb-4 max-w-2xl">{!posta.adres ? "Posta sunucusu yok; e-posta gönderilmiyor." : yerelSunucu(posta.adres) ? "Postalar şimdi sahte posta kutusuna düşüyor. Gerçek sunucuyu kaydettiğinde öğrencilere ve staj bürosuna gerçekten posta gider, girişte de şifreden sonra e-postaya gelen kod sorulur." : "Gerçek posta sunucusu bağlı; postalar alıcılara gidiyor, girişte e-postaya kod gönderiliyor (.test ile biten örnek hesaplar dışında)."} Gmail kullanıyorsan hesap şifresi yerine “uygulama şifresi” gerekir.</p>
+          <p className="ipucu mb-4 max-w-2xl">{!posta.adres ? "Posta sunucusu yok; e-posta gönderilmiyor." : yerelSunucu(posta.adres) ? "Postalar şimdi sahte posta kutusuna düşüyor. Gerçek sunucuyu kaydettiğinde öğrencilere ve staj bürosuna gerçekten posta gider, girişte de şifreden sonra e-postaya gelen kod sorulur." : "Gerçek posta sunucusu bağlı; postalar alıcılara gidiyor, girişte e-postaya kod gönderiliyor (.test ile biten örnek hesaplar dışında)."}</p>
+          <Form eylem={gmailKaydet} temizle className="grid gap-4 sm:grid-cols-2">
+            <label className="alan"><span>Gmail adresi</span><input className="girdi" name="gmail" type="email" autoComplete="off" required defaultValue={smtp?.sunucu === "smtp.gmail.com" ? smtp.kullanici : ""} /></label>
+            <label className="alan"><span>Uygulama şifresi (16 harf)</span><input className="girdi" name="uygulamaSifresi" type="password" autoComplete="off" required /><span className="ipucu"><a className="bag" href="https://myaccount.google.com/apppasswords" target="_blank" rel="noreferrer">Google&apos;dan al</a>; Gmail şifren değildir.</span></label>
+            <div><Gonder>Gmail&apos;i bağla</Gonder></div>
+          </Form>
+          <details className="mt-6 border-t border-cizgi pt-5">
+          <summary className="mb-4 cursor-pointer font-semibold">Başka bir posta sunucusu kullan</summary>
           <Form eylem={smtpKaydet} className="grid gap-4 sm:grid-cols-2">
             <label className="alan"><span>Sunucu</span><input className="girdi" name="sunucu" required defaultValue={smtp?.sunucu} /></label>
             <label className="alan"><span>Port</span><input className="girdi" name="port" type="number" min={1} max={65535} required defaultValue={smtp?.port ?? 587} /></label>
@@ -56,6 +63,7 @@ export default async function Kanallar() {
             <label className="alan"><span>Gönderen adresi</span><input className="girdi" name="gonderenAdres" type="email" required defaultValue={adres} /></label>
             <div><Gonder>Posta ayarını kaydet</Gonder></div>
           </Form>
+          </details>
           <div className="mt-6 flex flex-wrap items-end gap-x-8 gap-y-5 border-t border-cizgi pt-5">
             <Form eylem={denemePostasi} className="grid gap-3 sm:grid-cols-[20rem_auto] sm:items-end">
               <label className="alan"><span>Deneme postasının gideceği adres</span><input className="girdi" name="kime" type="email" required /></label>

@@ -27,6 +27,20 @@ const smtpSemasi = z.object({
   gonderenAdres: z.string().trim().pipe(z.email("Geçerli bir gönderen adresi yaz.")),
 });
 
+async function sunucuyuKaydet(kim: string, g: { sunucu: string; port: number; kullanici: string; sifre: string }, gonderen: string): Promise<FormDurumu> {
+  // Yanlış ayar kaydedilirse kod postaları gitmez ve kimse giremez; önce sunucuda oturum açılabildiği görülür.
+  const adres = smtpAdresi(g);
+  try {
+    await postaSunucusunuDene(adres);
+  } catch (e) {
+    if ((e as { code?: string }).code === "EAUTH") return { hata: "Sunucu kullanıcı adını ya da şifreyi kabul etmedi, kaydedilmedi. Gmail'de hesap şifresi değil, 16 harfli uygulama şifresi yazılır." };
+    return { hata: `Sunucuya bağlanılamadı, kaydedilmedi. Sunucu adını ve portu kontrol et. (${e instanceof Error ? e.message.slice(0, 150) : "bilinmeyen hata"})` };
+  }
+  await gizliYaz("SMTP_ADRESI", adres);
+  await gizliYaz("POSTA_GONDEREN", gonderen);
+  return bitti(kim, "Posta sunucusu değiştirildi", yerelSunucu(adres) ? "Kaydedildi. Postalar deneme kutusuna düşecek." : "Bağlandı. Artık postalar gerçekten gider ve girişte e-postaya kod sorulur.");
+}
+
 export async function smtpKaydet(_: FormDurumu, veri: FormData): Promise<FormDurumu> {
   const y = await rolGerekli("YONETICI");
   const s = smtpSemasi.safeParse(Object.fromEntries(veri));
@@ -38,18 +52,19 @@ export async function smtpKaydet(_: FormDurumu, veri: FormData): Promise<FormDur
     if (!eski?.sifre || eski.sunucu !== g.sunucu || eski.kullanici !== g.kullanici) return { hata: "Bu hesap için şifreyi yaz." };
     g.sifre = eski.sifre;
   }
-  // Yanlış ayar kaydedilirse kod postaları gitmez ve kimse giremez; önce sunucuda oturum açılabildiği görülür.
-  const adres = smtpAdresi(g);
-  try {
-    await postaSunucusunuDene(adres);
-  } catch (e) {
-    const kod = (e as { code?: string }).code;
-    if (kod === "EAUTH") return { hata: "Sunucu kullanıcı adını ya da şifreyi kabul etmedi, kaydedilmedi. Gmail'de hesap şifresi değil, 16 harfli uygulama şifresi yazılır." };
-    return { hata: `Sunucuya bağlanılamadı, kaydedilmedi. Sunucu adını ve portu kontrol et. (${e instanceof Error ? e.message.slice(0, 150) : "bilinmeyen hata"})` };
-  }
-  await gizliYaz("SMTP_ADRESI", adres);
-  await gizliYaz("POSTA_GONDEREN", `${gonderenAd} <${gonderenAdres}>`);
-  return bitti(y.id, "Posta sunucusu değiştirildi", yerelSunucu(adres) ? "Kaydedildi. Postalar deneme kutusuna düşecek." : "Bağlantı denendi ve kaydedildi. Artık girişte e-postaya kod gider. Kendi adresine bir deneme postası da gönder.");
+  return sunucuyuKaydet(y.id, g, `${gonderenAd} <${gonderenAdres}>`);
+}
+
+/** Gmail için kısa yol: adres ve uygulama şifresi yeter. Google şifreyi dörderli gruplarla gösterdiği için boşluklar atılır. */
+export async function gmailKaydet(_: FormDurumu, veri: FormData): Promise<FormDurumu> {
+  const y = await rolGerekli("YONETICI");
+  const s = z.object({
+    gmail: z.string().trim().toLowerCase().pipe(z.email("Gmail adresini yaz.")),
+    uygulamaSifresi: z.string().transform((v) => v.replace(/\s/g, "")).pipe(z.string().regex(/^[a-z]{16}$/i, "Uygulama şifresi 16 harftir. Gmail'e girerken yazdığın şifre burada çalışmaz.")),
+  }).safeParse(Object.fromEntries(veri));
+  if (!s.success) return { hata: s.error.issues[0].message };
+  const { gmail, uygulamaSifresi } = s.data;
+  return sunucuyuKaydet(y.id, { sunucu: "smtp.gmail.com", port: 587, kullanici: gmail, sifre: uygulamaSifresi }, `Staj Yönetim Sistemi <${gmail}>`);
 }
 
 export async function smtpSifirla(_: FormDurumu): Promise<FormDurumu> {
