@@ -42,6 +42,16 @@ Servis imzanın **kime ait olduğunu** ya da ıslak olup olmadığını kanıtla
 Farklı cümlelerle sorulan soruları daha iyi bulmak için isteğe bağlı bir anlam modeli eklenebilir: `ollama pull bge-m3`, `.env` içine `GOMME_MODELI=bge-m3`.
 Komut metinleri yönetici panelindeki "Belge denetimi" sayfasından değişir.
 
+### Staj asistanında Gemini
+
+`.env` içinde `GEMINI_ANAHTARI` varsa asistan Gemini'ye sorar; yoksa `LLM_ADRESI` modelini kullanır. Model `GEMINI_MODELI` ile değişir (varsayılan `gemini-3.5-flash-lite`).
+
+- Google'a giden: öğrencinin sorusu ve soruyla ilgili hazır bilgi maddeleri. Yalnızca hazır yanıt yetmediğinde gönderilir.
+- Önce gizlenen: TC, telefon, e-posta, bağlantı ve giriş yapmış kişinin adı. Başka kişilerin adları ve giriş yapmamış birinin yazdığı ad gizlenemez.
+- Gitmeyen: "Başvurum ne durumda?" yanıtı, defter özeti, firma alanı ve belge görüntüleri.
+- Ücretsiz katmanda Google gönderilenleri ürünlerini geliştirmek için kullanır ve insanlar okuyabilir; koşullar kişisel bilgi gönderilmemesini ister. Ücretli katmanda ürün geliştirmede kullanılmaz ([koşullar](https://ai.google.dev/gemini-api/terms)).
+- Gemini yanıt vermezse (kota, bağlantı, yanlış anahtar) asistan hazır yanıtlarla sürer; neden site günlüğüne yazılır.
+
 ## Defter okuma
 
 Sistem teslim edilen defterde günlük sayfaları sayar; imzasız, tarihsiz ve birbirinin kopyası sayfaları bulur, vlog karekoduna bakar.

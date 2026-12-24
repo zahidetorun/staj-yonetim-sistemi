@@ -80,6 +80,12 @@ Modelin durumu yönetici panelindeki "Belge denetimi" sayfasında yazar. Ekran k
 
 Kapatmak için proje klasöründeki `.env` dosyasına `GORSEL_ADRESI=kapali` ve `LLM_ADRESI=kapali` yaz. Başka model denemek için `GORSEL_MODELI` ve `LLM_MODELI` değerlerini değiştir.
 
+### Staj asistanı için Gemini (isteğe bağlı)
+
+[Google AI Studio](https://aistudio.google.com/apikey)'dan anahtar al, proje klasöründeki `.env` dosyasına `GEMINI_ANAHTARI=...` satırını ekle ve `docker compose up -d` çalıştır. Anahtarı GitHub'a yükleme; `.env` zaten yüklenmez.
+
+Yalnızca asistana yazılan ve hazır yanıtın yetmediği sorular Google'a gider. Defterler ve belgeler gitmez. Ayrıntılar: [belge denetimi ve yapay zekâ](docs/belge-denetimi.md).
+
 ## Denemek
 
 İlk açılışta örnek hesaplar eklenir. Hepsinin şifresi `SysDeneme2026`.

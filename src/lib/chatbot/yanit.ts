@@ -2,7 +2,7 @@ import "server-only";
 import { z } from "zod";
 import type { SoruDurumu } from "@/generated/prisma/client";
 import { db } from "../db";
-import { dilModeliVar, modeleSor } from "../denetim/dil-modeli";
+import { asistanModeliVar, geminiVar, modeleSor } from "../denetim/dil-modeli";
 import { DURUMLAR, TUR_ADI } from "../durum";
 import { maskele } from "../maske";
 import type { Rol } from "../roller";
@@ -44,10 +44,10 @@ async function kendiDurumu(soru: string, k: Kisi): Promise<SohbetYaniti | null> 
 }
 
 async function modelIle(soru: string, parcalar: Parca[]): Promise<{ karar: Karar; metin: string; parca?: Parca } | null> {
-  if (!dilModeliVar() || !parcalar.length) return null;
+  if (!asistanModeliVar() || !parcalar.length) return null;
   try {
     const belge = parcalar.map((p) => `[${p.anahtar}] ${p.baslik}\n${p.metin}`).join("\n\n");
-    const y = modelYaniti.parse(await modeleSor("chatbot", `Bilgiler:\n"""\n${belge}\n"""\n\nÖğrencinin sorusu: ${JSON.stringify(soru)}`, 90_000));
+    const y = modelYaniti.parse(await modeleSor("chatbot", `Bilgiler:\n"""\n${belge}\n"""\n\nÖğrencinin sorusu: ${JSON.stringify(soru)}`, geminiVar() ? 30_000 : 90_000));
     if (y.durum === "kapsam_disi") return { karar: "KAPSAM_DISI", metin: "" };
     const parca = parcalar.find((p) => y.kaynaklar.includes(p.anahtar));
     // Kaynak gösteremeyen yanıt kullanılmaz: uydurma olabilir.

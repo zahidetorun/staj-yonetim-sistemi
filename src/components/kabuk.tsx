@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { cikisYap } from "@/app/giris/islemler";
 import { okunmamisSayisi } from "@/lib/bildirim";
+import { geminiVar } from "@/lib/denetim/dil-modeli";
 import { DURUMLAR, type Durum } from "@/lib/durum";
 import { ROL_BILGISI, type Rol } from "@/lib/roller";
 import { bugun, uzunTarih } from "@/lib/tarih";
@@ -70,7 +71,7 @@ export async function Kabuk({ kullanici: k, children }: { kullanici: Kisi; child
         </header>
         <main>{children}</main>
       </div>
-      {k.rol === "OGRENCI" && <Sohbet girisli />}
+      {k.rol === "OGRENCI" && <Sohbet girisli gemini={geminiVar()} />}
     </div>
   );
 }

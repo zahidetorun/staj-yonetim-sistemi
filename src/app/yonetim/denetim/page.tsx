@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Form, Gonder } from "@/components/form";
 import { Baslik } from "@/components/kabuk";
 import { db } from "@/lib/db";
-import { dilModeliVar } from "@/lib/denetim/dil-modeli";
+import { dilModeliVar, geminiModeli, geminiVar } from "@/lib/denetim/dil-modeli";
 import { gorselModelDurumu, type ModelDurumu } from "@/lib/denetim/gorsel-model";
 import { rolGerekli } from "@/lib/oturum";
 import { istemKaydet, kuralDegistir } from "../islemler";
@@ -33,6 +33,11 @@ export default async function Denetim() {
         <p className="mt-1 max-w-2xl"><span aria-hidden className={`mr-2 inline-block size-2.5 rounded-full ${gorsel.durum === "hazir" ? "bg-yesil" : "bg-kase"}`} />{gorselYazi(gorsel)}</p>
         <p className="ipucu mt-1 max-w-2xl">Kaşeye, imzalara, onay tarihine, form başlığına ve firma bilgilerine bakar (madde 0, 9-11, 13, 14, 19-22, 25). Belgeler bu bilgisayardan dışarı gönderilmez.</p>
       </section>
+      <section className="sayfa mb-8 p-5">
+        <h2 className="text-xl">Staj asistanının modeli</h2>
+        <p className="mt-1 max-w-2xl">{geminiVar() ? `Gemini anahtarı girilmiş: ${geminiModeli()}` : yapayZeka ? `Gemini anahtarı girilmemiş, diğer dil modeli kullanılıyor: ${process.env.LLM_MODELI}` : "Bağlı model yok; asistan yalnızca hazır yanıtları kullanıyor."}</p>
+        <p className="ipucu mt-1 max-w-2xl">{geminiVar() ? "Hazır yanıtın yetmediği sorular Google'a gönderilir; TC, telefon ve soranın adı önce gizlenir. Defterler ve belgeler Gemini'ye gitmez." : "Gemini için proje klasöründeki .env dosyasına GEMINI_ANAHTARI yazılır."}</p>
+      </section>
       {(Object.keys(GRUPLAR) as (keyof typeof GRUPLAR)[]).map((g) => (
         <section key={g} className="mb-8">
           <h2 className="mb-3 text-xl">{GRUPLAR[g]}</h2>
@@ -56,7 +61,7 @@ export default async function Denetim() {
       ))}
       <section>
         <h2 className="text-xl">Yapay zekâ komutları</h2>
-        <p className="mt-1 mb-3 max-w-2xl text-soluk">{yapayZeka ? "Bağlı dil modeline gönderilen metinler." : "Şu an bağlı dil modeli yok; firma alanına anahtar sözcüklerle bakılıyor. Model bağlanınca bu metinler kullanılır."}</p>
+        <p className="mt-1 mb-3 max-w-2xl text-soluk">{yapayZeka || geminiVar() ? "Bağlı dil modellerine gönderilen metinler." : "Şu an bağlı dil modeli yok; firma alanına anahtar sözcüklerle bakılıyor. Model bağlanınca bu metinler kullanılır."}</p>
         {istemler.map((i) => (
           <Form key={i.kod} eylem={istemKaydet.bind(null, i.kod)} className="sayfa grid gap-3 p-5">
             <label className="alan"><span>{i.ad}</span><textarea className="girdi" name="metin" rows={6} defaultValue={i.metin} required maxLength={4000} /><span className="ipucu">{i.surum}. sürüm</span></label>

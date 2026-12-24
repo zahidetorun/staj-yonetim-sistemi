@@ -6,6 +6,7 @@ import { GeriSayim } from "@/components/geri-sayim";
 import { StajIlerlemesi } from "@/components/ilerleme";
 import { KarsilamaCizimi, Logo } from "@/components/resim";
 import { Sohbet } from "@/components/sohbet";
+import { geminiVar } from "@/lib/denetim/dil-modeli";
 import { ayarlar, stajKurallari, takvimOku } from "@/lib/ayarlar";
 import { db } from "@/lib/db";
 import { onerilenYazBaslangici } from "@/lib/isgunu";
@@ -87,7 +88,7 @@ export default async function AnaSayfa() {
           </section>
         </div>
       </main>
-      {(!k || k.rol === "OGRENCI") && <Sohbet girisli={!!k} />}
+      {(!k || k.rol === "OGRENCI") && <Sohbet girisli={!!k} gemini={geminiVar()} />}
     </div>
   );
 }

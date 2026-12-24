@@ -48,8 +48,10 @@ function useSohbet() {
   return { iletiler, soru, setSoru, bekliyor, hata, alan, sor, ilet };
 }
 
+const GeminiNotu = () => <p className="ipucu mt-3">Hazır yanıt yetmezse sorun Google'ın Gemini yapay zekâsına gönderilir. Ad, TC ya da telefon yazma.</p>;
+
 /** Sağ altta açılan staj chatbotu */
-export function Sohbet({ girisli }: { girisli: boolean }) {
+export function Sohbet({ girisli, gemini }: { girisli: boolean; gemini: boolean }) {
   const [acik, setAcik] = useState(false);
   const { iletiler, soru, setSoru, bekliyor, hata, alan, sor, ilet } = useSohbet();
   const dugme = useRef<HTMLButtonElement>(null);
@@ -83,6 +85,7 @@ export function Sohbet({ girisli }: { girisli: boolean }) {
               <div>
                 <p>Stajla ilgili aklına takılanı yaz. Bilmediğimi {girisli ? "komisyona iletebilirim." : "komisyona iletmem için giriş yapman gerekir."}</p>
                 <div className="mt-4 flex flex-wrap gap-2">{ORNEKLER.map((o) => <button key={o} onClick={() => sor(o)} className="cursor-pointer rounded-full bg-buz px-3 py-1.5 text-left text-sm font-medium text-lacivert hover:bg-sis">{o}</button>)}</div>
+                {gemini && <GeminiNotu />}
               </div>
             )}
             <div className="grid gap-3">
@@ -109,7 +112,7 @@ export function Sohbet({ girisli }: { girisli: boolean }) {
 }
 
 /** Soru cevap sayfasındaki soru alanı; yanıtlar altında sıralanır. */
-export function SoruKutusu({ girisli }: { girisli: boolean }) {
+export function SoruKutusu({ girisli, gemini }: { girisli: boolean; gemini: boolean }) {
   const { iletiler, soru, setSoru, bekliyor, hata, alan, sor, ilet } = useSohbet();
   return (
     <div className="sayfa p-5">
@@ -117,6 +120,7 @@ export function SoruKutusu({ girisli }: { girisli: boolean }) {
         <input ref={alan} className="girdi min-w-0 grow basis-60" value={soru} onChange={(e) => setSoru(e.target.value)} maxLength={400} placeholder="Örneğin: Yaz stajına en geç ne zaman başvurabilirim?" aria-label="Sorun" autoComplete="off" />
         <button className="dugme" disabled={bekliyor || !soru.trim()}>Sor</button>
       </form>
+      {gemini && <GeminiNotu />}
       <div aria-live="polite" className="grid gap-3 not-empty:mt-5">
         {iletiler.map((m, i) =>
           m.kim === "ben" ? <p key={i} className="font-semibold break-words">{m.metin}</p>

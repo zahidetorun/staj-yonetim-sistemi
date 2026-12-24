@@ -43,6 +43,9 @@ services:
       LLM_ADRESI: "${LLM_ADRESI:-http://host.docker.internal:11434/v1}"
       LLM_MODELI: "${LLM_MODELI:-qwen3-vl:4b-instruct}"
       LLM_ANAHTARI: "${LLM_ANAHTARI:-}"
+      # Staj asistanı için Gemini anahtarı; .env dosyasına yazılır, buraya değil. Boşsa asistan üstteki modeli kullanır.
+      GEMINI_ANAHTARI: "${GEMINI_ANAHTARI:-}"
+      GEMINI_MODELI: "${GEMINI_MODELI:-gemini-3.5-flash-lite}"
       # Belgeye bakan görsel dil modeli. Bu bilgisayardaki Ollama'da çalışır; görüntü dışarı çıkmaz.
       # Hazırlık: ollama pull qwen3-vl:4b-instruct     Kapatmak için: GORSEL_ADRESI=kapali
       GORSEL_ADRESI: "${GORSEL_ADRESI:-http://host.docker.internal:11434/v1}"

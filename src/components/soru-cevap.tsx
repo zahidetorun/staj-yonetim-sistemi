@@ -1,4 +1,5 @@
 import { SoruKutusu } from "./sohbet";
+import { geminiVar } from "@/lib/denetim/dil-modeli";
 import { Bos } from "./kabuk";
 import { sade } from "@/lib/chatbot/metin";
 import { db } from "@/lib/db";
@@ -19,7 +20,7 @@ export async function SoruCevap({ ara, yol, ogrenciId }: { ara: string; yol: str
       <section>
         <h2 className="mb-1 text-2xl">Sorunu yaz</h2>
         <p className="mb-4 text-soluk">Daha önce sorulduysa yanıtı hemen gelir. {ogrenciId ? "Yanıt yetmezse komisyona iletebilirsin; adın hiçbir yerde yayımlanmaz." : "Komisyona sormak için giriş yapman gerekir."}</p>
-        <SoruKutusu girisli={!!ogrenciId} />
+        <SoruKutusu girisli={!!ogrenciId} gemini={geminiVar()} />
       </section>
       {benim.length > 0 && (
         <section>
