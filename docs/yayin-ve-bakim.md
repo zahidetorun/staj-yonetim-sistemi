@@ -2,6 +2,8 @@
 
 [README'ye dön](../README.md)
 
+Azure'da yayına almak için hazır kurulum: [Azure'da yayına alma](../canli/AZURE.md)
+
 ## Gerçek kullanıma geçerken
 
 - `ORNEK_VERI=0` ve `ILK_YONETICI_EPOSTA=adres` ile boş bir veritabanında başlat. İlk yöneticinin geçici şifresi terminalde bir kez görünür.

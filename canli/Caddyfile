@@ -1,0 +1,9 @@
+{$ALAN} {
+	encode zstd gzip
+	header Strict-Transport-Security "max-age=31536000"
+	request_body {
+		max_size 45MB
+	}
+	# X-Forwarded-For başlığını Caddy yazar; ziyaretçinin gönderdiği değere güvenmez.
+	reverse_proxy site:3000
+}

@@ -1,0 +1,34 @@
+# Canlı sunucu ayarları. Tek başına değil, docker-compose.yml ile birlikte kullanılır:
+#   docker compose -f docker-compose.yml -f docker-compose.canli.yml up -d --build
+# Değerler .env dosyasından gelir; dosyayı canli/sunucu-kur.sh hazırlar.
+services:
+  # HTTPS'i sağlar, sertifikayı kendisi alır ve yeniler. İnternete açık tek servistir.
+  vekil:
+    image: caddy:2-alpine
+    ports: ["80:80", "443:443", "443:443/udp"]
+    environment:
+      ALAN: "${ALAN:?Sitenin alan adı gerekli}"
+    volumes: ["./canli/Caddyfile:/etc/caddy/Caddyfile:ro", "sertifikalar:/data"]
+    depends_on: [site]
+    restart: unless-stopped
+
+  veritabani:
+    restart: unless-stopped # sunucu yeniden başlayınca kendiliğinden açılsın
+
+  denetim:
+    environment:
+      SERVIS_ANAHTARI: "${SERVIS_ANAHTARI:?Rastgele bir anahtar gerekli}"
+
+  site:
+    environment:
+      SITE_ADRESI: "https://${ALAN}"
+      CEREZ_GUVENLI: "1"
+      SERVIS_ANAHTARI: "${SERVIS_ANAHTARI:?Rastgele bir anahtar gerekli}"
+      # Örnek hesapların README'deki şifresi canlıda geçmez
+      ORNEK_SIFRE: "${ORNEK_SIFRE:?Örnek hesaplar için bir şifre gerekli}"
+      # Sunucuda ekran kartı yok: belgeler "elle kontrol gerekli" diye işaretlenir
+      LLM_ADRESI: "${LLM_ADRESI:-kapali}"
+      GORSEL_ADRESI: "${GORSEL_ADRESI:-kapali}"
+
+volumes:
+  sertifikalar:
