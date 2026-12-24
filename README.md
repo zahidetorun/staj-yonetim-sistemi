@@ -11,6 +11,7 @@ Balıkesir Üniversitesi Bilgisayar Mühendisliği için zorunlu staj başvuru v
 - **Belgeyi denetler:** imzalı taramayı okur ve komisyonun 25 maddelik kural listesine göre kontrol eder. Kesin eksiği öğrenciye bildirir, emin olamadığını komisyona bırakır.
 - **Yapay zekâyı yerelde çalıştırır:** imza ve kaşe kontrolü, defter özeti ve soru yanıtlama için kullanılan model aynı bilgisayardadır. Belgeler yapay zekâ için başka bir sunucuya gönderilmez.
 - **Soruları yanıtlar:** staj asistanı bölümün belgelerinden yanıt verir, bilemediğini komisyona iletir.
+- **E-postaya kod yollar:** üyelikte ve gerçek posta sunucusu bağlıyken girişte 6 haneli kod sorar.
 - **Haber verir:** site içi bildirim, e-posta, Telegram, Microsoft Teams ve cihaz bildirimi.
 
 ## Kim ne yapar
@@ -165,7 +166,7 @@ Testler `npm test`, tip denetimi `npm run tip` ile çalışır.
 - Denetim yerinde imza ve kaşe olup olmadığına bakar; imzanın kime ait olduğunu kanıtlayamaz.
 - El yazısı staj defterleri okunamaz.
 - Kısmi kabul (örneğin 20 günün 15'i) kaydedilir, ama kalan günler için ayrı başvuru akışı yoktur.
-- Microsoft ile giriş, okulun bilgi işleminin açacağı uygulama kaydını bekler. O zamana kadar numara ya da e-posta ve şifreyle girilir.
+- Microsoft ile giriş, okulun bilgi işleminin açacağı uygulama kaydını bekler. O zamana kadar numara ya da e-posta, şifre ve e-postaya gelen kodla girilir.
 
 ## Ayrıntılı belgeler
 

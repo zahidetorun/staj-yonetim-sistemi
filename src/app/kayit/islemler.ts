@@ -5,17 +5,15 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { Prisma } from "@/generated/prisma/client";
 import { adSoyadGecerli, ogrenciNoGecerli, yabanciKimlik } from "@/lib/bicim";
-import { siteAdresi } from "@/lib/bildirim-kanallari/ayar";
 import { db } from "@/lib/db";
 import type { FormDurumu } from "@/lib/form";
+import { kodGonder } from "@/lib/giris-kodu";
 import { hizSiniri } from "@/lib/hiz-siniri";
-import { kaydet } from "@/lib/kayit";
 import { tcGecerli } from "@/lib/kimlik";
 import { istekIp } from "@/lib/oturum";
-import { postaGonder } from "@/lib/posta";
 import { ozetle, sifrele } from "@/lib/sifreleme";
 import { bugun, dbTarihi, gunGecerli } from "@/lib/tarih";
-import { dogrulamaJetonu, dogrulamaOku, numaraUyumlu, okulEpostasi } from "@/lib/uyelik";
+import { numaraUyumlu, okulEpostasi } from "@/lib/uyelik";
 
 const ipIzni = hizSiniri(30, 60 * 60_000); // kampüs ağı tek IP'den çıkabilir
 const adresIzni = hizSiniri(4, 60 * 60_000);
@@ -36,8 +34,6 @@ const sema = z.object({
   .refine((g) => adSoyadGecerli(`${g.ad} ${g.soyad}`), "Ad ve soyad yalnızca harflerden oluşmalı, her sözcük en az iki harf olmalı.")
   .refine((g) => !yabanciKimlik(g.tc) || g.uyruk, "99 ile başlayan numarada uyruğunu da yaz.")
   .refine((g) => numaraUyumlu(g.eposta, g.ogrenciNo), "E-posta adresindeki numara öğrenci numaranla aynı değil.");
-
-const IMZA = ["", "Balıkesir Üniversitesi Bilgisayar Mühendisliği", "Staj Yönetim Sistemi"];
 
 export async function uyeOl(_: FormDurumu, veri: FormData): Promise<FormDurumu> {
   const s = sema.safeParse(Object.fromEntries(veri));
@@ -67,30 +63,7 @@ export async function uyeOl(_: FormDurumu, veri: FormData): Promise<FormDurumu> 
     if (!(e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002")) throw e;
   }
 
-  const site = await siteAdresi();
-  try {
-    // Bu bilgilerle bir hesap olduğu ekranda söylenmez; yalnızca adresin sahibine yazılır.
-    await postaGonder(id ? {
-      kime: eposta, konu: "Staj sistemi üyeliğini doğrula",
-      metin: [`Merhaba ${ad},`, "", "Üyeliğini tamamlamak için 24 saat içinde şu bağlantıyı aç:", `${site}/kayit/dogrula?j=${await dogrulamaJetonu(id)}`, "", "Bu isteği sen yapmadıysan bu postayı silebilirsin.", ...IMZA].join("\n"),
-    } : {
-      kime: eposta, konu: "Staj sisteminde bir hesap zaten var",
-      metin: ["Merhaba,", "", "Bu e-posta, öğrenci numarası ya da TC kimlik numarasıyla kayıtlı bir hesap var; yeni hesap açılmadı.", `Giriş için: ${site}/giris`, "Şifreni unuttuysan ya da hesabı sen açmadıysan staj komisyonuna yaz.", ...IMZA].join("\n"),
-    });
-  } catch (e) {
-    console.error("Doğrulama postası gönderilemedi:", e instanceof Error ? e.message : e);
-    return { hata: "Doğrulama postası gönderilemedi. Biraz sonra yeniden dene; sürerse komisyona yaz." };
-  }
-  return { tamam: `${eposta} adresine bir bağlantı gönderdik. Üyeliğin, bağlantıyı açınca tamamlanır. Posta gelmediyse istenmeyen klasörüne bak.` };
-}
-
-export async function epostaDogrula(jeton: string, _: FormDurumu): Promise<FormDurumu> {
-  const id = await dogrulamaOku(jeton);
-  const k = id && (await db.kullanici.findUnique({ where: { id }, select: { epostaDogrulandi: true } }));
-  if (!k) return { hata: "Bağlantının süresi dolmuş ya da daha yeni bir üyelik isteği var. Yeniden üye ol." };
-  if (!k.epostaDogrulandi) {
-    await db.kullanici.update({ where: { id }, data: { epostaDogrulandi: new Date() } });
-    await kaydet(id, "Üyelik doğrulandı");
-  }
-  redirect("/giris?dogrulandi=1");
+  const hata = await kodGonder({ kullaniciId: id, eposta, uyelik: true });
+  if (hata) return { hata };
+  redirect("/giris/kod");
 }

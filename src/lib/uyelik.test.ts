@@ -1,9 +1,6 @@
-import { beforeAll, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { teamsAdresiGecerli } from "./bildirim-kanallari/kurallar";
-import { jetonOku, jetonUret } from "./jeton";
-import { dogrulamaJetonu, dogrulamaOku, numaraUyumlu, okulEpostasi } from "./uyelik";
-
-beforeAll(() => { process.env.JWT_ANAHTARI ??= "yalnizca-test-icin-kullanilan-uzun-anahtar"; });
+import { numaraUyumlu, okulEpostasi } from "./uyelik";
 
 describe("üyelik", () => {
   it("yalnızca okulun alanını ve alt alanlarını kabul eder", () => {
@@ -17,12 +14,6 @@ describe("üyelik", () => {
     expect(numaraUyumlu("202313709045@ogr.balikesir.edu.tr", "202313709045")).toBe(true);
     expect(numaraUyumlu("202313709045@ogr.balikesir.edu.tr", "202313709046")).toBe(false);
     expect(numaraUyumlu("ayse.yilmaz@ogr.balikesir.edu.tr", "202313709046")).toBe(true);
-  });
-  it("doğrulama jetonu oturum açmaz, oturum jetonu üyelik doğrulamaz", async () => {
-    const d = await dogrulamaJetonu("kimlik-1");
-    expect(await dogrulamaOku(d)).toBe("kimlik-1");
-    expect(await jetonOku(d)).toBeNull();
-    expect(await dogrulamaOku(await jetonUret({ kullaniciId: "kimlik-1", rol: "OGRENCI", surum: 0 }))).toBeNull();
   });
   it("Teams adresi yalnızca Microsoft sunucularına gider", () => {
     expect(teamsAdresiGecerli("https://prod-12.westeurope.logic.azure.com:443/workflows/x")).toBe(true);

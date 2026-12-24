@@ -15,7 +15,7 @@ export default async function Kayit({ searchParams }: { searchParams: Promise<{ 
   const { eposta } = await searchParams;
   const danismanlar = await db.kullanici.findMany({ where: { rol: "DANISMAN", aktif: true }, orderBy: { ad: "asc" }, select: { id: true, ad: true, soyad: true } });
   return (
-    <DarSayfa baslik="Üye ol" aciklama="Öğrenciler içindir. Kullanıcı adın öğrenci numaran olur; okul e-postanı doğrulayınca giriş yapabilirsin.">
+    <DarSayfa baslik="Üye ol" aciklama="Öğrenciler içindir. Kullanıcı adın öğrenci numaran olur; okul e-postana gelen 6 haneli kodu yazınca üyeliğin tamamlanır.">
       {eposta && <p className="mb-5 border-l-4 border-fosfor pl-3">Microsoft hesabınla eşleşen bir üyelik yok. Bir kez üye ol, sonra Microsoft ile girebilirsin.</p>}
       <Form eylem={uyeOl} className="grid gap-4">
         <label className="alan"><span>Öğrenci numarası</span><input className="girdi" name="ogrenciNo" inputMode="numeric" autoComplete="username" required maxLength={12} /></label>

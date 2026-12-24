@@ -11,7 +11,7 @@ import { girisYap } from "./islemler";
 
 export const metadata: Metadata = { title: "Giriş yap" };
 
-export default async function Giris({ searchParams }: { searchParams: Promise<{ cikis?: string; dogrulandi?: string; microsoft?: string }> }) {
+export default async function Giris({ searchParams }: { searchParams: Promise<{ cikis?: string; microsoft?: string }> }) {
   const k = await oturumdaki();
   if (k) redirect(k.sifreDegistirmeli ? "/sifre" : ROL_BILGISI[k.rol].yol);
   const [p, microsoft] = [await searchParams, await microsoftAyari()];
@@ -19,7 +19,6 @@ export default async function Giris({ searchParams }: { searchParams: Promise<{ 
     <>
     {p.cikis && <CihaziAyir />}
     <DarSayfa baslik="Giriş yap" aciklama="Öğrenci, danışman, komisyon ve büro aynı yerden girer.">
-      {p.dogrulandi && <p className="mb-5 border-l-4 border-yesil pl-3">Üyeliğin tamamlandı. Şimdi giriş yapabilirsin.</p>}
       {p.microsoft && <p className="mb-5 border-l-4 border-kase pl-3">{p.microsoft === "kapali" ? "Hesabın kapalı. Komisyona yaz." : "Microsoft ile giriş tamamlanamadı. Numaran ve şifrenle girebilirsin."}</p>}
       <Form eylem={girisYap} className="grid gap-4">
         <label className="alan"><span>Öğrenci numarası ya da e-posta</span><input className="girdi" name="kullanici" autoCapitalize="none" autoComplete="username" required /></label>

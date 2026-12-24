@@ -59,6 +59,7 @@ model Kullanici {
   yanitlananSorular  ChatSorusu[]        @relation("Yanitlayan")
   inceledikleri      StajBasvurusu[]     @relation("Inceleyen")
   verdigiKararlar    DegisiklikTalebi[]
+  girisKodlari       GirisKodu[]
 
   @@index([rol, aktif])
   @@map("kullanici")
@@ -83,6 +84,23 @@ model Ogrenci {
 
   @@index([danismanId])
   @@map("ogrenci")
+}
+
+/// E-postayla gönderilen 6 haneli kod. Kodun kendisi değil, anahtarlı özeti saklanır; doğru yazılınca satır silinir.
+model GirisKodu {
+  id          String     @id @default(uuid()) @db.Uuid
+  /// Boşsa: zaten kayıtlı bilgilerle üyelik denenmiştir; ekran aynı görünür ama hiçbir kod kabul edilmez
+  kullaniciId String?    @db.Uuid
+  kullanici   Kullanici? @relation(fields: [kullaniciId], references: [id], onDelete: Cascade)
+  eposta      String
+  /// true: üyelik doğrulaması, false: şifreden sonraki giriş kodu
+  uyelik      Boolean
+  ozet        String
+  deneme      Int        @default(0)
+  bitis       DateTime
+
+  @@index([bitis])
+  @@map("giris_kodu")
 }
 
 model GirisDenemesi {

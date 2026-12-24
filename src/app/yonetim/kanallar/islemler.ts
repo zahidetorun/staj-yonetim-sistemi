@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { gizliOku, gizliYaz, siteAdresi } from "@/lib/bildirim-kanallari/ayar";
-import { smtpAdresi, smtpOku } from "@/lib/bildirim-kanallari/kurallar";
+import { smtpAdresi, smtpOku, yerelSunucu } from "@/lib/bildirim-kanallari/kurallar";
 import { teamsSemasi, teamsYaz } from "@/lib/bildirim-kanallari/teams";
 import { telegramCagir } from "@/lib/bildirim-kanallari/telegram";
 import { db } from "@/lib/db";
@@ -11,7 +11,7 @@ import type { FormDurumu } from "@/lib/form";
 import { kaydet } from "@/lib/kayit";
 import { microsoftSemasi } from "@/lib/microsoft";
 import { rolGerekli } from "@/lib/oturum";
-import { postaGonder } from "@/lib/posta";
+import { postaGonder, postaSunucusunuDene } from "@/lib/posta";
 
 const bitti = async (kim: string, islem: string, tamam: string): Promise<FormDurumu> => {
   await kaydet(kim, islem);
@@ -38,9 +38,18 @@ export async function smtpKaydet(_: FormDurumu, veri: FormData): Promise<FormDur
     if (!eski?.sifre || eski.sunucu !== g.sunucu || eski.kullanici !== g.kullanici) return { hata: "Bu hesap için şifreyi yaz." };
     g.sifre = eski.sifre;
   }
-  await gizliYaz("SMTP_ADRESI", smtpAdresi(g));
+  // Yanlış ayar kaydedilirse kod postaları gitmez ve kimse giremez; önce sunucuda oturum açılabildiği görülür.
+  const adres = smtpAdresi(g);
+  try {
+    await postaSunucusunuDene(adres);
+  } catch (e) {
+    const kod = (e as { code?: string }).code;
+    if (kod === "EAUTH") return { hata: "Sunucu kullanıcı adını ya da şifreyi kabul etmedi, kaydedilmedi. Gmail'de hesap şifresi değil, 16 harfli uygulama şifresi yazılır." };
+    return { hata: `Sunucuya bağlanılamadı, kaydedilmedi. Sunucu adını ve portu kontrol et. (${e instanceof Error ? e.message.slice(0, 150) : "bilinmeyen hata"})` };
+  }
+  await gizliYaz("SMTP_ADRESI", adres);
   await gizliYaz("POSTA_GONDEREN", `${gonderenAd} <${gonderenAdres}>`);
-  return bitti(y.id, "Posta sunucusu değiştirildi", "Kaydedildi. Deneme postası göndererek kontrol et.");
+  return bitti(y.id, "Posta sunucusu değiştirildi", yerelSunucu(adres) ? "Kaydedildi. Postalar deneme kutusuna düşecek." : "Bağlantı denendi ve kaydedildi. Artık girişte e-postaya kod gider. Kendi adresine bir deneme postası da gönder.");
 }
 
 export async function smtpSifirla(_: FormDurumu): Promise<FormDurumu> {

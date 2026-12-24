@@ -55,6 +55,7 @@ services:
       SITE_ADRESI: "${SITE_ADRESI:-http://localhost:3000}" # bildirimlerdeki bağlantılar için; yönetici panelinden de değişir
       GOMME_MODELI: "${GOMME_MODELI:-}" # isteğe bağlı anlam modeli, örnek: bge-m3
       KAYIT_EPOSTA_ALANI: "${KAYIT_EPOSTA_ALANI:-balikesir.edu.tr}" # üyelikte kabul edilen e-posta alanları, virgülle ayrılır
+      GIRIS_KODU: "${GIRIS_KODU:-}" # posta sunucusu bozulup kimse giremezse .env içine GIRIS_KODU=kapali yaz
       CEREZ_GUVENLI: "${CEREZ_GUVENLI:-0}"
     ports: ["127.0.0.1:3000:3000"] # yalnızca bu bilgisayardan açılır
     extra_hosts: ["host.docker.internal:host-gateway"]

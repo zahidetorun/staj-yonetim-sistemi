@@ -159,6 +159,6 @@ export function bilgiTabani(k: StajKurallari, a: Map<string, string>): Bilgi[] {
       metin: "Komisyon imzaladığı formu tarayıp yükleyince başvurunun sayfasında “Onaylı formun” bölümünde görünür, bildirim de alırsın. Oradan indirip firmaya verebilirsin." },
     { anahtar: "hesap", baslik: "Giriş yapamıyorum", kaynak: "Staj Yönetim Sistemi",
       sorular: ["Şifremi unuttum", "Sisteme giremiyorum", "Hesabım yok nasıl açarım?", "Hesap açtırmak istiyorum", "Hesabım kilitlendi", "Bilgilerim yanlış yazıyor nasıl düzelttirebilirim?", "Öğrenci numaram yanlış görünüyor", "Şifre nasıl sıfırlanır?", "Şifremi değiştirmek istiyorum", "Giriş yaparken hata veriyor", "Üyelik nasıl açılıyor?", "Doğrulama e-postası gelmedi", "Aktivasyon maili ulaşmadı", "Adım yanlış yazılmış", "Kayıt olamıyorum", "Parolamı unuttum", "Doğrulama maili gelmiyor"],
-      metin: "Hesabın yoksa giriş sayfasından üye ol; kullanıcı adın öğrenci numaran olur ve okul e-postana gelen bağlantıyı açman gerekir. Şifreni unuttuysan komisyona yaz, sistem yöneticisi sıfırlar. Üst üste hatalı girişte hesap 15 dakika kilitlenir. Kayıtlı bilgilerin yanlışsa yine komisyona bildir." },
+      metin: "Hesabın yoksa giriş sayfasından üye ol; kullanıcı adın öğrenci numaran olur ve okul e-postana gelen 6 haneli kodu yazman gerekir. Girişte de e-postana kod gelebilir; gelmediyse istenmeyen klasörüne bak. Şifreni unuttuysan komisyona yaz, sistem yöneticisi sıfırlar. Üst üste hatalı girişte hesap 15 dakika kilitlenir. Kayıtlı bilgilerin yanlışsa yine komisyona bildir." },
   ];
 }

@@ -5,7 +5,9 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import type { FormDurumu } from "@/lib/form";
+import { bekleyenKod, cihaziHatirla, girisKoduSorulsun, kodDogrula, kodGonder } from "@/lib/giris-kodu";
 import { kaydet } from "@/lib/kayit";
+import { kodOku } from "@/lib/kod";
 import { istekIp, oturumAc, oturumdaki, oturumKapat } from "@/lib/oturum";
 import { ROL_BILGISI } from "@/lib/roller";
 
@@ -40,12 +42,42 @@ export async function girisYap(_: FormDurumu, veri: FormData): Promise<FormDurum
   const dogru = (await bcrypt.compare(sifre, k?.sifreHash ?? BOS_HASH)) && !!k?.aktif;
   await db.girisDenemesi.create({ data: { eposta, ip, basarili: dogru } });
   if (!dogru || !k) return { hata: "Kullanıcı adı ya da şifre hatalı. Hesabın yoksa üye ol." };
-  if (!k.epostaDogrulandi) return { hata: "E-postanı henüz doğrulamadın. Gönderdiğimiz bağlantıyı aç; süresi dolduysa yeniden üye ol." };
 
   await db.girisDenemesi.deleteMany({ where: { eposta, basarili: false } });
+  // Üyeliğini yarıda bırakan öğrenci, kodu buradan alıp tamamlar.
+  const uyelik = !k.epostaDogrulandi;
+  if (uyelik || (await girisKoduSorulsun(k))) {
+    const hata = await kodGonder({ kullaniciId: k.id, eposta: k.eposta, uyelik });
+    if (hata) return { hata };
+    redirect("/giris/kod");
+  }
   await oturumAc(k);
   await kaydet(k.id, "Giriş yapıldı");
   redirect(k.sifreDegistirmeli ? "/sifre" : ROL_BILGISI[k.rol].yol);
+}
+
+export async function kodlaGir(_: FormDurumu, veri: FormData): Promise<FormDurumu> {
+  const kod = kodOku(veri.get("kod"));
+  if (!kod) return { hata: "Postadaki 6 rakamı yaz." };
+  const s = await kodDogrula(kod);
+  if (!s) return { hata: "Kod hatalı ya da süresi dolmuş. En son gelen kodu yaz ya da yeni kod iste." };
+  const k = s.kullanici;
+  if (!k.aktif) return { hata: "Hesabın kapalı. Komisyona yaz." };
+  if (!k.epostaDogrulandi) {
+    await db.kullanici.update({ where: { id: k.id }, data: { epostaDogrulandi: new Date() } });
+    await kaydet(k.id, "Üyelik doğrulandı");
+  }
+  if (veri.get("hatirla") === "evet") await cihaziHatirla(k);
+  await oturumAc(k);
+  await kaydet(k.id, "Giriş yapıldı", undefined, "E-posta koduyla");
+  redirect(k.sifreDegistirmeli ? "/sifre" : ROL_BILGISI[k.rol].yol);
+}
+
+export async function yeniKod(_: FormDurumu): Promise<FormDurumu> {
+  const i = await bekleyenKod();
+  if (!i) return { hata: "Bu isteğin süresi dolmuş. Giriş sayfasından yeniden başla." };
+  const hata = await kodGonder({ id: i.id, kullaniciId: i.kullaniciId, eposta: i.eposta, uyelik: i.uyelik });
+  return hata ? { hata } : { tamam: "Yeni kod gönderildi. Öncekiler artık geçmez." };
 }
 
 export async function cikisYap() {

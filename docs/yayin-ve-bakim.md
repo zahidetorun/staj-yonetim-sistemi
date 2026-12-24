@@ -8,7 +8,7 @@
 - `SERVIS_ANAHTARI` için en az 24 karakterlik rastgele bir değer ver.
 - Siteyi HTTPS arkasına al ve `CEREZ_GUVENLI=1` yap. Ters vekil sunucu `X-Forwarded-For` başlığını kendisi yazmalı.
 - `anahtarlar` birimini yedekle. Kaybolursa şifreli TC numaraları geri açılamaz. Yedeği veritabanı yedeğinden ayrı yerde tut.
-- `SMTP_ADRESI` ve `POSTA_GONDEREN` değerlerini ya da yönetici panelindeki "Bildirim kanalları" sayfasını üniversitenin posta sunucusuna göre ayarla, `docker-compose.yml` içindeki `posta` servisini kaldır.
+- `SMTP_ADRESI` ve `POSTA_GONDEREN` değerlerini ya da yönetici panelindeki "Bildirim kanalları" sayfasını üniversitenin posta sunucusuna göre ayarla, `docker-compose.yml` içindeki `posta` servisini kaldır. Girişte e-posta kodu ancak bundan sonra sorulur.
 - Ancak bundan sonra staj bürosunun adresini yönetici panelinden gerçek adresle değiştir. Listede TC kimlik numaraları gider.
 
 ## Yedek
